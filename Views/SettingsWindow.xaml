@@ -182,6 +182,7 @@
           <ListBoxItem Content="Desktop widget" />
           <ListBoxItem Content="Screenshots" />
           <ListBoxItem Content="Battery" />
+          <ListBoxItem Content="Task lister" />
         </ListBox>
 
         <TextBlock Margin="12,0,0,8" Style="{StaticResource SectionLabelText}" Text="Spotlight" />
@@ -448,6 +449,32 @@
                                    Description="Use Ctrl, Alt, or Shift with a key. Reset restores Alt+2."
                                    Content="{Binding Palette}" />
             </Border>
+          <StackPanel x:Name="TaskListerSettingsPanel" Visibility="Collapsed">
+            <StackPanel Style="{StaticResource PageHeader}">
+              <TextBlock Style="{StaticResource TitleText}" Text="Task lister" />
+              <TextBlock Margin="0,2,0,0" Style="{StaticResource SecondaryText}"
+                         Text="Your to-do list slides down on the screen under the pointer." />
+            </StackPanel>
+            <Border Style="{StaticResource SettingsGroup}">
+              <StackPanel>
+                <controls:SettingRow Title="Global shortcut"
+                                     Description="Show or hide the list from any app."
+                                     Content="{Binding TaskLister}" />
+                <Border Style="{StaticResource CardDivider}" />
+                <controls:SettingRow Title="Window height"
+                                     Description="Percentage of the screen’s available height.">
+                  <StackPanel Width="180">
+                    <TextBlock HorizontalAlignment="Right" Style="{StaticResource ValueText}"
+                               Text="{Binding ElementName=TaskListerHeightSlider, Path=Value, StringFormat={}{0:0}%}" />
+                    <Slider x:Name="TaskListerHeightSlider" TickFrequency="1" IsSnapToTickEnabled="True"
+                            SmallChange="1" Style="{StaticResource SettingsSlider}"
+                            AutomationProperties.Name="Task lister window height" />
+                  </StackPanel>
+                </controls:SettingRow>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
             <TextBlock Style="{StaticResource SettingsGroupHeading}" Text="Recent commands" />
             <Border Style="{StaticResource SettingsGroup}">
               <StackPanel>

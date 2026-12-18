@@ -12,10 +12,11 @@ internal sealed class TrayIconController : IDisposable
     private readonly Icon trayIcon;
     private bool disposed;
 
-    internal TrayIconController(Action showWidget, Action showSettings, Action exitApplication, Action openImage, Action pasteImage, Action showScreenshotHistory)
+    internal TrayIconController(Action showWidget, Action showSettings, Action exitApplication, Action openImage, Action pasteImage, Action showScreenshotHistory, Action toggleTaskLister)
     {
         contextMenu = new ContextMenuStrip();
         contextMenu.Items.Add("Show widget", null, (_, _) => showWidget());
+        contextMenu.Items.Add("Task lister", null, (_, _) => toggleTaskLister());
         contextMenu.Items.Add("Settings", null, (_, _) => showSettings());
         contextMenu.Items.Add("Open image…", null, (_, _) => openImage());
         contextMenu.Items.Add("Paste image", null, (_, _) => pasteImage());

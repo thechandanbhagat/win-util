@@ -70,6 +70,8 @@ internal sealed class ShortcutSettingsViewModel
             "Open Spotlight",
             "Open Spotlight from any app. Reset restores Alt+2.",
             shortcuts.Normalize().Palette);
+        TaskLister = new ShortcutSettingViewModel(SpotlightShortcuts.TaskListerBindingId, "Toggle task lister",
+            "Show or hide your tasks from any app.", shortcuts.TaskLister);
         var settings = actions
             .Select(action => new ShortcutSettingViewModel(action, shortcuts.GetShortcut(action.Id)))
             .ToArray();
@@ -86,15 +88,20 @@ internal sealed class ShortcutSettingsViewModel
 
     public ShortcutSettingViewModel Palette { get; }
 
+    public ShortcutSettingViewModel TaskLister { get; }
+
     public IReadOnlyList<ShortcutSettingGroup> TextToolGroups { get; }
 
-    internal ShortcutSettingViewModel this[string actionId] => actionId == PaletteSettingId
-        ? Palette
-        : shortcutsByActionId.TryGetValue(actionId, out var setting)
+    internal ShortcutSettingViewModel this[string actionId] => actionId switch
+    {
+        PaletteSettingId => Palette,
+        SpotlightShortcuts.TaskListerBindingId => TaskLister,
+        _ => shortcutsByActionId.TryGetValue(actionId, out var setting)
             ? setting
-            : throw new ArgumentOutOfRangeException(nameof(actionId), actionId, "Unsupported Spotlight action.");
+            : throw new ArgumentOutOfRangeException(nameof(actionId), actionId, "Unsupported shortcut.")
+    };
 
     internal SpotlightShortcuts ToSpotlightShortcuts() => shortcutsByActionId.Values.Aggregate(
-        new SpotlightShortcuts { Palette = Palette.Shortcut ?? SpotlightShortcuts.DefaultPalette },
+        new SpotlightShortcuts { Palette = Palette.Shortcut ?? SpotlightShortcuts.DefaultPalette, TaskLister = TaskLister.Shortcut },
         (shortcuts, setting) => shortcuts.WithShortcut(setting.ActionId, setting.Shortcut));
 }

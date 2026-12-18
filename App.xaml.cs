@@ -30,6 +30,7 @@ public partial class App : System.Windows.Application
     private SingleInstanceGate? singleInstanceGate;
     private ISpotlightShortcutManager? spotlightShortcutManager;
     private SpotlightController? spotlightController;
+    private TaskListerWindow? taskListerWindow;
     private TrayIconController? trayIconController;
     private WidgetWindow? widgetWindow;
 
@@ -64,7 +65,7 @@ public partial class App : System.Windows.Application
         settingsStore = new SettingsStore();
         screenshotHistoryStore = new ScreenshotHistoryStore();
         var loadResult = settingsStore.Load();
-        trayIconController = new TrayIconController(ShowWidget, ShowSettings, ExitApplication, OpenImageFile, PasteClipboardImage, ShowScreenshotHistory);
+        trayIconController = new TrayIconController(ShowWidget, ShowSettings, ExitApplication, OpenImageFile, PasteClipboardImage, ShowScreenshotHistory, ToggleTaskLister);
         var widget = new WidgetWindow(
             loadResult.Settings,
             settingsStore.Save,
@@ -231,6 +232,22 @@ public partial class App : System.Windows.Application
     }
 
     private void ApplyWidgetSettings(WidgetSettings settings)
+    private void ToggleTaskLister()
+    {
+        if (isExiting || widgetWindow is null)
+        {
+            return;
+        }
+
+        if (taskListerWindow is null)
+        {
+            taskListerWindow = new TaskListerWindow(new TaskListView());
+            taskListerWindow.Closed += (_, _) => taskListerWindow = null;
+        }
+
+        taskListerWindow.Toggle(widgetWindow.CurrentSettings.TaskListerHeightPercent);
+    }
+
     {
         widgetWindow?.ApplySettings(settings);
         screenshotCaptureListener?.CancelPendingCapture();
@@ -417,7 +434,7 @@ public partial class App : System.Windows.Application
         spotlightShortcutManager = new SpotlightShortcutManager(
             new WindowInteropHelper(widgetWindow).Handle,
             spotlightController.Toggle,
-            spotlightController.ExecuteAction);
+            HandleShortcutAction);
         var error = spotlightShortcutManager.TryApply(widgetWindow.CurrentSettings.SpotlightShortcuts);
 
         if (error is null)
@@ -433,6 +450,17 @@ public partial class App : System.Windows.Application
     private string? TryApplySpotlightShortcuts(SpotlightShortcuts shortcuts) => ApplySpotlightShortcuts(spotlightShortcutManager, shortcuts);
 
     private string? TryApplyStartup(bool enabled)
+    private void HandleShortcutAction(string actionId)
+    {
+        if (actionId == SpotlightShortcuts.TaskListerBindingId)
+        {
+            ToggleTaskLister();
+            return;
+        }
+
+        spotlightController?.ExecuteAction(actionId);
+    }
+
     {
         try
         {

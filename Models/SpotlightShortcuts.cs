@@ -4,6 +4,7 @@ namespace WinUtil.Models;
 
 internal sealed record SpotlightShortcuts
 {
+    internal const string TaskListerBindingId = "task-lister";
     internal const uint PaletteModifiers = GlobalShortcut.AltModifier;
     internal const uint PaletteVirtualKey = 0x32;
 
@@ -39,31 +40,30 @@ internal sealed record SpotlightShortcuts
 
     public GlobalShortcut Palette { get; init; } = DefaultPalette;
 
+    public GlobalShortcut? TaskLister { get; init; }
+
     public GlobalShortcut? FormatJson { get; init; }
 
     public GlobalShortcut? Base64Decode { get; init; }
 
     public GlobalShortcut? Base64Encode { get; init; }
 
-    public GlobalShortcut? JwtSecret { get; init; }
-
-    public GlobalShortcut? Lowercase { get; init; }
     public GlobalShortcut? CamelCase { get; init; }
 
     public GlobalShortcut? ConstantCase { get; init; }
 
+    public GlobalShortcut? JwtSecret { get; init; }
 
-    public GlobalShortcut? MinifyJson { get; init; }
     public GlobalShortcut? KebabCase { get; init; }
 
+    public GlobalShortcut? Lowercase { get; init; }
+
+    public GlobalShortcut? MinifyJson { get; init; }
+
+    public GlobalShortcut? PascalCase { get; init; }
 
     public GlobalShortcut? Password { get; init; }
 
-    public GlobalShortcut? Uppercase { get; init; }
-    public GlobalShortcut? PascalCase { get; init; }
-
-
-    public GlobalShortcut? UrlDecode { get; init; }
     public GlobalShortcut? SentenceCase { get; init; }
 
     public GlobalShortcut? SnakeCase { get; init; }
@@ -72,6 +72,9 @@ internal sealed record SpotlightShortcuts
 
     public GlobalShortcut? ToggleCase { get; init; }
 
+    public GlobalShortcut? Uppercase { get; init; }
+
+    public GlobalShortcut? UrlDecode { get; init; }
 
     public GlobalShortcut? UrlEncode { get; init; }
 
@@ -83,11 +86,24 @@ internal sealed record SpotlightShortcuts
 
     internal SpotlightShortcuts WithShortcut(string actionId, GlobalShortcut? shortcut) => FindAccessor(actionId).Set(this, shortcut);
 
-    internal IReadOnlyList<SpotlightShortcutBinding> GetBindings() => Accessors
-        .Select(accessor => (accessor.ActionId, Shortcut: accessor.Get(this)))
-        .Where(binding => binding.Shortcut is not null)
-        .Select(binding => new SpotlightShortcutBinding(binding.ActionId, binding.Shortcut!))
-        .ToArray();
+    internal IReadOnlyList<SpotlightShortcutBinding> GetBindings()
+    {
+        var bindings = new List<SpotlightShortcutBinding>();
+        foreach (var accessor in Accessors)
+        {
+            if (accessor.Get(this) is { } shortcut)
+            {
+                bindings.Add(new SpotlightShortcutBinding(accessor.ActionId, shortcut));
+            }
+        }
+
+        if (TaskLister is { } taskLister)
+        {
+            bindings.Add(new SpotlightShortcutBinding(TaskListerBindingId, taskLister));
+        }
+
+        return bindings;
+    }
 
     internal string? Validate()
     {
@@ -108,6 +124,12 @@ internal sealed record SpotlightShortcuts
             return $"{ShortcutFormatter.Format(Palette)} is reserved for opening Spotlight.";
         }
 
+        if (TaskLister is { } taskLister && bindings.Any(binding => binding.ActionId != TaskListerBindingId
+            && UsesSamePhysicalKey(binding.Shortcut, taskLister)))
+        {
+            return "The task lister shortcut is already assigned to another action.";
+        }
+
         if (bindings.GroupBy(binding => binding.Shortcut).Any(group => group.Count() > 1))
         {
             return "Each Spotlight function needs a different shortcut.";
@@ -117,8 +139,13 @@ internal sealed record SpotlightShortcuts
     }
 
     internal SpotlightShortcuts Normalize() => Accessors.Aggregate(
-        this with { Palette = NormalizeShortcut(Palette) ?? DefaultPalette },
+        this with { Palette = NormalizeShortcut(Palette) ?? DefaultPalette, TaskLister = NormalizeShortcut(TaskLister) },
         (shortcuts, accessor) => accessor.Set(shortcuts, NormalizeShortcut(accessor.Get(shortcuts))));
+
+    private static bool UsesSamePhysicalKey(GlobalShortcut left, GlobalShortcut right) =>
+        left.Modifiers == right.Modifiers && (left.ScanCode == 0 || right.ScanCode == 0
+            ? left.VirtualKey == right.VirtualKey
+            : left.ScanCode == right.ScanCode && left.IsExtendedKey == right.IsExtendedKey);
 
     private static ShortcutAccessor FindAccessor(string actionId) =>
         Accessors.FirstOrDefault(accessor => accessor.ActionId == actionId)

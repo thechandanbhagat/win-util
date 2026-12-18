@@ -10,6 +10,12 @@ internal sealed record WidgetSettings
     internal const double MinimumOpacity = 0.55;
     internal const int ShortAutoHideDelaySeconds = 10;
     internal const int DefaultAutoHideDelaySeconds = 20;
+    internal const int NeverAutoHideDelaySeconds = 0;
+    internal static readonly IReadOnlyList<int> SupportedAutoHideDelaySeconds =
+        [ShortAutoHideDelaySeconds, DefaultAutoHideDelaySeconds, 30, 60, NeverAutoHideDelaySeconds];
+    internal const int MinimumTaskListerHeightPercent = 20;
+    internal const int MaximumTaskListerHeightPercent = 100;
+    internal const int DefaultTaskListerHeightPercent = 60;
     internal const int MinimumPasswordLength = 8;
     internal const int MaximumPasswordLength = 64;
     internal const int DefaultPasswordLength = 20;
@@ -33,6 +39,8 @@ internal sealed record WidgetSettings
     public BatteryAlertSettings BatteryAlerts { get; init; } = new();
 
     public int AutoHideDelaySeconds { get; init; } = DefaultAutoHideDelaySeconds;
+
+    public int TaskListerHeightPercent { get; init; } = DefaultTaskListerHeightPercent;
 
     public double BackgroundOpacity { get; init; } = MaximumBackgroundOpacity;
 
@@ -100,6 +108,7 @@ internal sealed record WidgetSettings
         };
     }
 
+            TaskListerHeightPercent = Math.Clamp(TaskListerHeightPercent, MinimumTaskListerHeightPercent, MaximumTaskListerHeightPercent),
     private bool HasPasswordCharacterSet => PasswordIncludesDigits
         || PasswordIncludesLowercase
         || PasswordIncludesSymbols

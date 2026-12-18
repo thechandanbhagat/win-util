@@ -36,6 +36,12 @@ The widget shows reported charging and plugged-in status. **Settings → Battery
 
 Use the widget's output and input selectors to change the default Windows devices for general audio and communications. Adjust output volume with the slider and toggle microphone mute with the button. Controls refresh after changes and every three seconds, including when devices are connected or removed. Failed changes display an error and refresh the actual Windows state.
 
+## Task lister
+
+Open **Task lister** from the tray or assign a global shortcut in **Settings → Task lister**. Press the shortcut to slide your list down from the top of the monitor under the pointer. Press it again or use **Esc** to hide the list. The panel uses 60% of the available screen height by default. You can change the height on the same settings page.
+
+Type a task and press **Enter** to add it. Check or uncheck a task to update its status. WinUtil saves your list locally between sessions.
+
 ## Spotlight
 
 Press **Alt+2** to open Spotlight and search for a tool. Change the opening shortcut in **Settings → Spotlight → General**. Each tool can also have its own shortcut. Shortcut conflicts are reported when saving; a failed change keeps the previous opening shortcut active.

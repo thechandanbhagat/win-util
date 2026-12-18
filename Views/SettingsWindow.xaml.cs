@@ -24,6 +24,7 @@ public partial class SettingsWindow : Window
     private const int BatterySettingsPageIndex = 2;
 
     private readonly WidgetSettings initialSettings;
+    private const int TaskListerSettingsPageIndex = 3;
     private readonly SettingsStore settingsStore;
     private readonly ShortcutSettingsViewModel shortcutSettings;
     private readonly Action<Action<ShortcutCaptureResult>> beginShortcutCapture;
@@ -67,6 +68,9 @@ public partial class SettingsWindow : Window
         BatteryAlertThresholdSlider.Value = settings.BatteryAlerts.ThresholdPercent;
         RememberRecentCommandsCheckBox.IsChecked = settings.SpotlightPreferences.RememberRecentCommands;
         ShowSecondsCheckBox.IsChecked = settings.ShowSeconds;
+        TaskListerHeightSlider.Minimum = WidgetSettings.MinimumTaskListerHeightPercent;
+        TaskListerHeightSlider.Maximum = WidgetSettings.MaximumTaskListerHeightPercent;
+        TaskListerHeightSlider.Value = settings.TaskListerHeightPercent;
         AutoHideDelayComboBox.SelectedIndex = settings.AutoHideDelaySeconds == WidgetSettings.ShortAutoHideDelaySeconds
             ? 0
             : 1;
@@ -177,6 +181,7 @@ public partial class SettingsWindow : Window
         {
             RememberRecentCommands = RememberRecentCommandsCheckBox.IsChecked == true
         };
+            TaskListerSettingsPageIndex => SettingsPage.TaskLister,
 
         if (clearSpotlightHistory)
         {
@@ -233,6 +238,7 @@ public partial class SettingsWindow : Window
         var startupError = tryApplyStartup(settings.RunAtStartup);
 
         if (startupError is not null)
+            TaskListerHeightPercent = (int)TaskListerHeightSlider.Value,
         {
             StartupErrorText.Text = RestoreSpotlightShortcuts(startupError);
             StartupErrorText.Visibility = Visibility.Visible;
@@ -346,6 +352,7 @@ public partial class SettingsWindow : Window
             {
                 SettingsPage.SpotlightGeneral => SpotlightGeneralSettingsPageIndex,
                 SettingsPage.Uuid => UuidSettingsPageIndex,
+            TaskListerSettingsPanel.Visibility = page == SettingsPage.TaskLister ? Visibility.Visible : Visibility.Collapsed;
                 SettingsPage.Password => PasswordSettingsPageIndex,
                 SettingsPage.JwtSecret => JwtSecretSettingsPageIndex,
                 SettingsPage.TextTools => TextToolsSettingsPageIndex,
@@ -356,6 +363,7 @@ public partial class SettingsWindow : Window
         finally
         {
             isChangingSettingsPage = false;
+                SettingsPage.TaskLister => TaskListerSettingsPageIndex,
         }
     }
 
@@ -371,3 +379,4 @@ public partial class SettingsWindow : Window
         TextTools
     }
 }
+        TaskLister,
