@@ -6,6 +6,8 @@ internal static class Program
     {
         var tests = new (string Name, Action Execute)[]
         {
+            (nameof(ScreenshotEditorWindowTests.ExecutableEmbedsTheWinUtilIcon), ScreenshotEditorWindowTests.ExecutableEmbedsTheWinUtilIcon),
+            (nameof(ScreenshotEditorWindowTests.EveryWindowSuppliesBrandedNativeIcons), ScreenshotEditorWindowTests.EveryWindowSuppliesBrandedNativeIcons),
             (nameof(ScreenshotEditorWindowTests.SettingsTitleBarSupportsWindowControlsAndClosesWithoutSaving), ScreenshotEditorWindowTests.SettingsTitleBarSupportsWindowControlsAndClosesWithoutSaving),
             (nameof(ScreenshotEditorWindowTests.SharedTitleBarRespectsEveryWindowResizeMode), ScreenshotEditorWindowTests.SharedTitleBarRespectsEveryWindowResizeMode),
             (nameof(ScreenshotEditorWindowTests.ScreenshotDialogTitleBarsCancelWithoutApplyingChanges), ScreenshotEditorWindowTests.ScreenshotDialogTitleBarsCancelWithoutApplyingChanges),
