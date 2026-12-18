@@ -48,4 +48,30 @@ internal static class WidgetQuickOptionTests
         TestAssert.False(new BatteryDevice("Laptop", BatteryDevice.LowPercentage) { IsPluggedIn = true }.IsLow);
         TestAssert.False(new BatteryDevice("Keyboard", null).IsLow);
     }
+
+    internal static void ConstrainDragEndSnapsLinesAndSquaresShapes()
+    {
+        var start = new Point(10, 10);
+
+        var horizontal = ScreenshotAnnotationGeometry.ConstrainDragEnd(ScreenshotAnnotationKind.Line, start, new Point(110, 14));
+        TestAssert.True(Math.Abs(horizontal.Y - start.Y) < 1e-9 && horizontal.X > start.X);
+        var diagonal = ScreenshotAnnotationGeometry.ConstrainDragEnd(ScreenshotAnnotationKind.Arrow, start, new Point(60, 55));
+        TestAssert.True(Math.Abs((diagonal.X - start.X) - (diagonal.Y - start.Y)) < 1e-9);
+        TestAssert.Equal(new Point(70, 70), ScreenshotAnnotationGeometry.ConstrainDragEnd(ScreenshotAnnotationKind.Rectangle, start, new Point(70, 40)));
+        TestAssert.Equal(new Point(-20, 40), ScreenshotAnnotationGeometry.ConstrainDragEnd(ScreenshotAnnotationKind.Ellipse, start, new Point(-20, 30)));
+        TestAssert.Equal(new Point(70, 40), ScreenshotAnnotationGeometry.ConstrainDragEnd(ScreenshotAnnotationKind.Blur, start, new Point(70, 40)));
+        TestAssert.Equal(start, ScreenshotAnnotationGeometry.ConstrainDragEnd(ScreenshotAnnotationKind.Line, start, start));
+    }
+
+    internal static void EditorOptionsNormalizeAndMergeTheRememberedTool()
+    {
+        var initial = new ScreenshotEditorOptions();
+        TestAssert.Equal(ScreenshotAnnotationKind.Arrow, initial.Tool);
+        TestAssert.Equal(ScreenshotAnnotationKind.Arrow, (initial with { Tool = (ScreenshotAnnotationKind)int.MaxValue }).Normalize().Tool);
+
+        var pen = initial with { Tool = ScreenshotAnnotationKind.Pen };
+        var blur = initial with { Tool = ScreenshotAnnotationKind.Blur };
+        TestAssert.Equal(ScreenshotAnnotationKind.Pen, pen.MergeChanges(initial, blur).Tool);
+        TestAssert.Equal(ScreenshotAnnotationKind.Blur, initial.MergeChanges(initial, blur).Tool);
+    }
 }

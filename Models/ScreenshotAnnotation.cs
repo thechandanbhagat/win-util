@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Color = System.Windows.Media.Color;
 using Point = System.Windows.Point;
 using System.Windows.Media;
@@ -10,7 +11,17 @@ internal enum ScreenshotAnnotationKind
     Rectangle,
     Ellipse,
     Text,
-    Blur
+    Blur,
+    Pen,
+    Line
+}
+
+internal enum ScreenshotLineStyle
+{
+    Solid,
+    Dashed,
+    Dotted,
+    Double
 }
 
 internal sealed record ScreenshotAnnotation(
@@ -24,4 +35,7 @@ internal sealed record ScreenshotAnnotation(
     double BlurRadius = 12)
 {
     internal Matrix LocalToSource { get; init; } = Matrix.Identity;
+    internal double? TextWidth { get; init; }
+    internal ImmutableArray<Point> Points { get; init; } = [];
+    internal ScreenshotLineStyle LineStyle { get; init; } = ScreenshotLineStyle.Solid;
 }

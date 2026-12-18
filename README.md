@@ -54,21 +54,27 @@ Mark tools with **Favorite** beside each result. An empty search shows favorites
 
 ## Screenshot editor
 
-While WinUtil is running, press **Win+Shift+S** and capture a screenshot. The image opens in WinUtil with arrow, rectangle, ellipse, text, and selected-area blur tools. Use Undo/Redo, copy the edited image, or save it as a PNG. Copy and save flatten the edits into the image at its current pixel dimensions.
+While WinUtil is running, press **Win+Shift+S** and capture a screenshot. The image opens in WinUtil, where you can draw, add text, or blur a selected area. Use Undo/Redo, copy the edited image, or save it as a PNG. Copy and save flatten the edits into the image at its current pixel dimensions.
 
 Use **Open image** or **Paste image** from the tray, or **Open**, **Paste**, or file drop in an editor to import a PNG, JPEG, or BMP. Each import opens a new editor, including when automatic screenshot editing is disabled. **Ctrl+O** opens a file; **Ctrl+V** pastes an image unless you are editing text.
 
 Use **Crop** to select the area to keep, **Resize** to set linked width and height, and the rotation controls for quarter turns. These operations retain editable annotations and share Undo/Redo with annotation edits. Export uses the resulting dimensions; saving or copying records the complete document state for close protection.
 
-Choose a tool from the left rail; its colour, line width, text size, or blur strength appears above the canvas. With Text selected, click the image and type in place. Press **Ctrl+Enter** to place the text or **Esc** to cancel it. Use **Fit** to see the whole screenshot or **100%** to inspect and scroll its pixels.
+Choose a tool from the left rail, then click a colour, stroke width, text size, or blur strength in the top toolbar. Each blur strength has a small visual sample. Use **Fit** to see the whole screenshot or **100%** to inspect and scroll its pixels.
 
-Choose **Select** to select an existing annotation, drag it to move it, or drag its handles to resize it. Edit selected text and styles, or press **Delete** to remove the selection. Undo/Redo includes these edits; Esc cancels an unfinished drag. Selection handles are never included in copied or saved images.
+Choose **Pen (P)** and drag to draw freehand, or click a blank spot to place a dot. WinUtil smooths the stroke as you draw. For a straight line, choose **Line (L)**, pick **Solid**, **Dashed**, **Dotted**, or **Double**, and drag between the endpoints. Click a finished line to change its style or drag an endpoint. Undo removes a whole stroke or line in one step.
+
+With **Text** selected, click the image and type. Drag the four-way arrow beside the box to move it, or drag the width handle to change where the text wraps. Press **Ctrl+Enter** to place the text or **Esc** to cancel. To adjust a placed label, double-click it with **Select** and use the same handles.
+
+With Pen, Line, Arrow, Rectangle, Ellipse, or Blur active, click an existing annotation to adjust it. Drag the selected mark to move it or a handle to resize it. Drag elsewhere to draw with your original tool and settings. Double-click selected text to edit it, press **Delete** to remove a mark, or **Esc** to cancel a drag or clear the selection. The **Select** tool is also available for moving between marks. Undo and Redo include these edits.
+
+Use **Ctrl+C** to copy the edited image or **Ctrl+Shift+C** to copy and close the editor. If the clipboard is busy, WinUtil retries and keeps the editor open if copying fails or newer edits arrive.
 
 Closing an editor with unexported edits offers **Save**, **Discard**, or **Cancel**. Exiting WinUtil checks every open editor before shutting down; Cancel keeps them open. Saving or copying the current image clears the warning until it is edited again. This protects normal closing; screenshot drafts are not restored after a crash.
 
-Automatic opening can be changed in **Settings → Screenshots**. Cancelled snips and ordinary copied images do not open the editor. Editor colour, line width, text size, and blur strength are remembered when the editor closes.
+Automatic opening can be changed in **Settings → Screenshots**. Cancelled snips and ordinary copied images do not open the editor. Editor colour, stroke width, line style, text size, and blur strength are remembered when the editor closes.
 
-Open **Screenshot history** from the tray or the editor toolbar to browse all recorded images, newest first, preview them, and reopen one in a new editor. Captures, imported images, and saved or copied exports are kept as PNGs in `%LocalAppData%\WinUtil\ScreenshotHistory` across restarts. Reopening history does not create a duplicate. History starts when this feature is enabled; earlier screenshots are not imported automatically.
+Open **Screenshot history** from the tray or the editor toolbar to browse all recorded images, newest first. Select a preview and use **Copy image** or **Ctrl+C** to copy it at full resolution, or **Open in editor** to make changes. Captures, imported images, and saved or copied exports are kept as PNGs in `%LocalAppData%\WinUtil\ScreenshotHistory` across restarts. Reopening or copying an entry from history does not create a duplicate. History starts when this feature is enabled; earlier screenshots are not imported automatically.
 
 Turn off **Settings → Screenshots → Keep screenshot history** to stop recording new images. Existing history remains available. Recording captures also works with automatic editor opening turned off. History keeps original images as well as exported edits; unexported annotations are not restored.
 

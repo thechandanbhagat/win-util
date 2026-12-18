@@ -6,7 +6,7 @@
         Background="{StaticResource CanvasBrush}" Foreground="{StaticResource TextPrimaryBrush}"
         FontFamily="{StaticResource BodyFont}" FontSize="{StaticResource FontSizeBody}"
         WindowStartupLocation="CenterScreen" WindowStyle="None" UseLayoutRounding="True"
-        Icon="{StaticResource ScreenshotWindowIcon}">
+        Icon="{StaticResource ScreenshotWindowIcon}" PreviewKeyDown="HandleWindowKeyDown">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
   </WindowChrome.WindowChrome>
@@ -73,8 +73,12 @@
         <TextBlock x:Name="EmptyText" Text="No screenshots yet.&#x0a;Use Win+Shift+S or open an image to start your history."
                    Style="{StaticResource SecondaryText}" TextAlignment="Center" TextWrapping="Wrap"
                    VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="320" />
-        <Button x:Name="OpenEditorButton" Grid.Row="1" Content="Open in editor" Style="{StaticResource PrimaryButton}"
-                IsEnabled="False" HorizontalAlignment="Right" Margin="0,20,0,0" Click="HandleOpenEditor" />
+        <StackPanel x:Name="ImageActionsPanel" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0" IsEnabled="False">
+          <Button x:Name="CopyImageButton" Content="Copy image" Style="{StaticResource SecondaryButton}"
+                  Margin="0,0,8,0" ToolTip="Copy the selected image (Ctrl+C)" Click="HandleCopyImage" />
+          <Button x:Name="OpenEditorButton" Content="Open in editor" Style="{StaticResource PrimaryButton}"
+                  Click="HandleOpenEditor" />
+        </StackPanel>
       </Grid>
     </Grid>
     <Border Grid.Row="3" Background="{StaticResource SurfaceBrush}" Padding="24,12">

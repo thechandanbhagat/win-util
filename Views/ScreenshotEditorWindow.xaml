@@ -69,11 +69,62 @@
       <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
       <Setter Property="FontSize" Value="15" />
     </Style>
-    <Style x:Key="EditorOption" TargetType="ComboBox" BasedOn="{StaticResource SettingsComboBox}">
-      <Setter Property="MinWidth" Value="84" />
+    <DataTemplate x:Key="BlurStrengthPreview">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Grid Width="20" ClipToBounds="True" Margin="0,0,4,0">
+          <Path Height="12" Width="15" VerticalAlignment="Center"
+                Data="M 1,0 V 12 M 7,0 V 12 M 13,0 V 12" StrokeThickness="3" Stroke="{StaticResource TextPrimaryBrush}">
+            <Path.Effect><BlurEffect Radius="{Binding SampleRadius}" /></Path.Effect>
+          </Path>
+        </Grid>
+        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
+    <Style x:Key="QuickOptionItem" TargetType="ListBoxItem">
+      <Setter Property="MinWidth" Value="28" />
       <Setter Property="Height" Value="28" />
-      <Setter Property="Margin" Value="0,0,18,0" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="OptionBorder" Background="Transparent" BorderBrush="Transparent"
+                    BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="OptionBorder" Property="Background" Value="{StaticResource SurfaceInteractiveBrush}" />
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="OptionBorder" Property="Background" Value="{StaticResource AccentMutedBrush}" />
+                <Setter TargetName="OptionBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="OptionBorder" Property="BorderBrush" Value="{StaticResource TextPrimaryBrush}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="QuickOptionPicker" TargetType="ListBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,12,0" />
       <Setter Property="SelectedValuePath" Value="Tag" />
+      <Setter Property="SelectionMode" Value="Single" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="ItemContainerStyle" Value="{StaticResource QuickOptionItem}" />
+      <Setter Property="ItemsPanel">
+        <Setter.Value>
+          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style x:Key="OptionLabel" TargetType="Label">
       <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
@@ -81,59 +132,131 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="FontSize" Value="12" />
     </Style>
+    <Style x:Key="TextDraftGrip" TargetType="Thumb">
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="KeyboardNavigation.IsTabStop" Value="True" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Border x:Name="GripBorder" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource AccentStrongBrush}"
+                    BorderThickness="1" CornerRadius="3">
+              <Path x:Name="GripIcon" Width="14" Height="14" Stretch="Uniform" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5"
+                    Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                    Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="Cursor" Value="SizeNS">
+                <Setter TargetName="GripIcon" Property="RenderTransform">
+                  <Setter.Value><RotateTransform Angle="90" /></Setter.Value>
+                </Setter>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="GripBorder" Property="Background" Value="{StaticResource SurfaceInteractiveBrush}" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="GripBorder" Property="BorderBrush" Value="{StaticResource TextPrimaryBrush}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="40" />
-      <RowDefinition Height="56" />
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="32" />
     </Grid.RowDefinitions>
     <controls:ScreenshotTitleBar x:Name="EditorTitleBar" />
-    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="14,0">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="OpenImageButton" Content="&#xE8E5;" Style="{StaticResource CommandIconButton}"
-                  AutomationProperties.Name="Open image" ToolTip="Open an image (Ctrl+O)" Click="HandleOpenImage" />
-          <Button x:Name="PasteImageButton" Content="&#xE77F;" Style="{StaticResource CommandIconButton}"
-                  AutomationProperties.Name="Paste image" ToolTip="Open an image from the clipboard (Ctrl+V)" Click="HandlePasteImage" />
-          <Button x:Name="HistoryButton" Content="&#xE81C;" Style="{StaticResource CommandIconButton}"
-                  AutomationProperties.Name="Screenshot history" ToolTip="Screenshot history" Click="HandleShowHistory" />
-          <Button x:Name="UndoButton" Content="&#xE7A7;" Style="{StaticResource CommandIconButton}"
-                  AutomationProperties.Name="Undo" ToolTip="Undo (Ctrl+Z)" Click="HandleUndo" />
-          <Button x:Name="RedoButton" Content="&#xE7A6;" Style="{StaticResource CommandIconButton}"
-                  AutomationProperties.Name="Redo" ToolTip="Redo (Ctrl+Y)" Click="HandleRedo" />
-          <Button x:Name="RotateLeftButton" Content="↶" FontFamily="{StaticResource BodyFont}" Style="{StaticResource CommandIconButton}"
-                  AutomationProperties.Name="Rotate counterclockwise" ToolTip="Rotate 90° counterclockwise" Click="HandleRotateLeft" />
-          <Button x:Name="RotateRightButton" Content="↷" FontFamily="{StaticResource BodyFont}" Style="{StaticResource CommandIconButton}"
-                  AutomationProperties.Name="Rotate clockwise" ToolTip="Rotate 90° clockwise" Click="HandleRotateRight" />
-          <Button x:Name="ResizeImageButton" Content="Resize" Style="{StaticResource CompactSecondaryButton}"
-                  ToolTip="Resize while preserving proportions" Click="HandleResizeImage" />
-          <Border Width="1" Height="20" Background="{StaticResource DividerBrush}" Margin="12,0,18,0" />
-        </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-          <TextBlock x:Name="ImageDetailsText" Margin="14,0,12,0" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
-        </StackPanel>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="SaveButton" Content="Save PNG" Style="{StaticResource SecondaryButton}"
-                  ToolTip="Save edited image (Ctrl+S)" Click="HandleSave" Margin="0,0,8,0" />
-          <Button x:Name="CopyButton" Content="Copy image" Style="{StaticResource PrimaryButton}"
-                  ToolTip="Copy edited image (Ctrl+C)" Click="HandleCopy" />
-        </StackPanel>
-      </Grid>
+    <Border x:Name="EditorToolbar" Grid.Row="1" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="14,0">
+      <StackPanel>
+        <Grid Height="48">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="OpenImageButton" Content="&#xE8E5;" Style="{StaticResource CommandIconButton}"
+                    AutomationProperties.Name="Open image" ToolTip="Open an image (Ctrl+O)" Click="HandleOpenImage" />
+            <Button x:Name="PasteImageButton" Content="&#xE77F;" Style="{StaticResource CommandIconButton}"
+                    AutomationProperties.Name="Paste image" ToolTip="Open an image from the clipboard (Ctrl+V)" Click="HandlePasteImage" />
+            <Button x:Name="HistoryButton" Content="&#xE81C;" Style="{StaticResource CommandIconButton}"
+                    AutomationProperties.Name="Screenshot history" ToolTip="Screenshot history" Click="HandleShowHistory" />
+            <Button x:Name="UndoButton" Content="&#xE7A7;" Style="{StaticResource CommandIconButton}"
+                    AutomationProperties.Name="Undo" ToolTip="Undo (Ctrl+Z)" Click="HandleUndo" />
+            <Button x:Name="RedoButton" Content="&#xE7A6;" Style="{StaticResource CommandIconButton}"
+                    AutomationProperties.Name="Redo" ToolTip="Redo (Ctrl+Y or Ctrl+Shift+Z)" Click="HandleRedo" />
+            <Button x:Name="RotateLeftButton" Content="↶" FontFamily="{StaticResource BodyFont}" Style="{StaticResource CommandIconButton}"
+                    AutomationProperties.Name="Rotate counterclockwise" ToolTip="Rotate 90° counterclockwise" Click="HandleRotateLeft" />
+            <Button x:Name="RotateRightButton" Content="↷" FontFamily="{StaticResource BodyFont}" Style="{StaticResource CommandIconButton}"
+                    AutomationProperties.Name="Rotate clockwise" ToolTip="Rotate 90° clockwise" Click="HandleRotateRight" />
+            <Button x:Name="ResizeImageButton" Content="Resize" Style="{StaticResource CompactSecondaryButton}"
+                    ToolTip="Resize while preserving proportions" Click="HandleResizeImage" />
+            <Border Width="1" Height="20" Background="{StaticResource DividerBrush}" Margin="12,0,18,0" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="ImageDetailsText" Margin="14,0,12,0" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="SaveButton" Content="Save PNG" Style="{StaticResource SecondaryButton}"
+                    ToolTip="Save edited image (Ctrl+S)" Click="HandleSave" Margin="0,0,8,0" />
+            <Button x:Name="CopyButton" Content="Copy image" Style="{StaticResource PrimaryButton}"
+                    ToolTip="Copy edited image (Ctrl+C)" Click="HandleCopy" />
+            <Button x:Name="CopyAndCloseButton" Content="Copy &amp; close" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                    AutomationProperties.AcceleratorKey="Ctrl+Shift+C" ToolTip="Copy edited image and close (Ctrl+Shift+C)" Click="HandleCopyAndClose" />
+          </StackPanel>
+        </Grid>
+        <WrapPanel x:Name="QuickOptionsToolbar" Margin="0,0,0,8">
+          <TextBlock x:Name="ActiveToolText" Text="Arrow" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="64" Margin="0,0,12,0" />
+          <StackPanel x:Name="ColorOptionPanel" Orientation="Horizontal">
+            <Label Content="Colour" Target="{Binding ElementName=ColorPicker}" Style="{StaticResource OptionLabel}" />
+            <ListBox x:Name="ColorPicker" Style="{StaticResource QuickOptionPicker}" AutomationProperties.Name="Annotation colour" SelectionChanged="HandleOptionChanged" />
+          </StackPanel>
+          <StackPanel x:Name="StrokeOptionPanel" Orientation="Horizontal">
+            <Label Content="Stroke (px)" Target="{Binding ElementName=StrokePicker}" Style="{StaticResource OptionLabel}" />
+            <ListBox x:Name="StrokePicker" Style="{StaticResource QuickOptionPicker}" AutomationProperties.Name="Stroke width in pixels" SelectionChanged="HandleOptionChanged" />
+          </StackPanel>
+          <StackPanel x:Name="LineStyleOptionPanel" Orientation="Horizontal" Visibility="Collapsed">
+            <Label Content="Style" Target="{Binding ElementName=LineStylePicker}" Style="{StaticResource OptionLabel}" />
+            <ListBox x:Name="LineStylePicker" Style="{StaticResource QuickOptionPicker}" AutomationProperties.Name="Line style" SelectionChanged="HandleOptionChanged" />
+          </StackPanel>
+          <StackPanel x:Name="FontSizeOptionPanel" Orientation="Horizontal" Visibility="Collapsed">
+            <Label Content="Size (px)" Target="{Binding ElementName=FontSizePicker}" Style="{StaticResource OptionLabel}" />
+            <ListBox x:Name="FontSizePicker" Style="{StaticResource QuickOptionPicker}" AutomationProperties.Name="Text size in pixels" SelectionChanged="HandleOptionChanged" />
+          </StackPanel>
+          <StackPanel x:Name="BlurOptionPanel" Orientation="Horizontal" Visibility="Collapsed">
+            <Label Content="Strength (px)" Target="{Binding ElementName=BlurPicker}" Style="{StaticResource OptionLabel}" />
+            <ListBox x:Name="BlurPicker" Style="{StaticResource QuickOptionPicker}" AutomationProperties.Name="Blur strength in pixels" SelectionChanged="HandleOptionChanged" />
+          </StackPanel>
+          <StackPanel x:Name="SelectionCommandsPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="8,0,0,0">
+            <Button x:Name="EditTextButton" Content="Edit text" Style="{StaticResource SecondaryButton}"
+                    Visibility="Collapsed" ToolTip="Edit selected text (Enter)" Click="HandleEditSelectedText" Margin="0,0,8,0" />
+            <Button x:Name="DeleteAnnotationButton" Content="Delete" Style="{StaticResource SecondaryButton}"
+                    IsEnabled="False" ToolTip="Delete selected annotation (Delete)" Click="HandleDeleteAnnotation" />
+          </StackPanel>
+          <StackPanel x:Name="CropCommandsPanel" Orientation="Horizontal" Visibility="Collapsed">
+            <Button x:Name="ApplyCropButton" Content="Apply crop" IsEnabled="False" Style="{StaticResource SecondaryButton}"
+                    ToolTip="Apply the selected crop (Enter)" Click="HandleApplyCrop" Margin="0,0,8,0" />
+            <Button x:Name="CancelCropButton" Content="Cancel" Style="{StaticResource SecondaryButton}"
+                    ToolTip="Cancel cropping (Escape)" Click="HandleCancelCrop" Margin="0,0,12,0" />
+            <TextBlock x:Name="CropSizeText" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+          </StackPanel>
+        </WrapPanel>
+      </StackPanel>
     </Border>
     <Grid Grid.Row="2">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="64" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
-      <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0">
-        <StackPanel Margin="10,12,10,0">
+      <ScrollViewer x:Name="ToolRail" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0"
+                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel HorizontalAlignment="Center" Margin="0,12,0,0">
           <RadioButton x:Name="SelectTool" GroupName="EditorTool" Tag="Select" Style="{StaticResource ToolButton}"
                        AutomationProperties.Name="Select annotation" ToolTip="Select and edit annotations (V)" Checked="HandleToolChecked">
             <Path Style="{StaticResource ToolIcon}" Data="M4,3 L4,19 L9,14 L13,20 L16,18 L12,12 L19,11 Z" />
@@ -145,6 +268,14 @@
           <RadioButton x:Name="ArrowTool" GroupName="EditorTool" Tag="Arrow" IsChecked="True" Style="{StaticResource ToolButton}"
                        AutomationProperties.Name="Arrow" ToolTip="Arrow (A)" Checked="HandleToolChecked">
             <Path Style="{StaticResource ToolIcon}" Data="M3,19 L19,3 M7,3 L19,3 L19,15" />
+          </RadioButton>
+          <RadioButton x:Name="PenTool" GroupName="EditorTool" Tag="Pen" Style="{StaticResource ToolButton}"
+                       AutomationProperties.Name="Freehand pen" AutomationProperties.AcceleratorKey="P" ToolTip="Freehand pen (P)" Checked="HandleToolChecked">
+            <Path Style="{StaticResource ToolIcon}" StrokeLineJoin="Round" Data="M3,17 C6,13 11,2 14,3 C18,4 7,18 10,18 C12,19 15,12 16,13 C17,14 15,18 20,15" />
+          </RadioButton>
+          <RadioButton x:Name="LineTool" GroupName="EditorTool" Tag="Line" Style="{StaticResource ToolButton}"
+                       AutomationProperties.Name="Straight line" AutomationProperties.AcceleratorKey="L" ToolTip="Straight line (L)" Checked="HandleToolChecked">
+            <Path Style="{StaticResource ToolIcon}" Data="M3,19 L19,3" />
           </RadioButton>
           <RadioButton x:Name="RectangleTool" GroupName="EditorTool" Tag="Rectangle" Style="{StaticResource ToolButton}"
                        AutomationProperties.Name="Rectangle" ToolTip="Rectangle (R)" Checked="HandleToolChecked">
@@ -164,47 +295,9 @@
             <Path Style="{StaticResource ToolIcon}" Data="M3,3 L19,3 L19,19 L3,19 Z M7,3 L7,19 M11,3 L11,19 M15,3 L15,19 M3,7 L19,7 M3,11 L19,11 M3,15 L19,15" StrokeDashArray="2,2" />
           </RadioButton>
         </StackPanel>
-      </Border>
+      </ScrollViewer>
       <Grid Grid.Column="1">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="46" />
-          <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="18,0">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock x:Name="ActiveToolText" Text="Arrow" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="76" Margin="0,0,18,0" />
-            <StackPanel x:Name="ColorOptionPanel" Orientation="Horizontal">
-              <Label Content="Colour" Target="{Binding ElementName=ColorComboBox}" Style="{StaticResource OptionLabel}" />
-              <ComboBox x:Name="ColorComboBox" Style="{StaticResource EditorOption}" AutomationProperties.Name="Annotation colour" SelectionChanged="HandleOptionChanged" />
-            </StackPanel>
-            <StackPanel x:Name="StrokeOptionPanel" Orientation="Horizontal">
-              <Label Content="Stroke" Target="{Binding ElementName=StrokeComboBox}" Style="{StaticResource OptionLabel}" />
-              <ComboBox x:Name="StrokeComboBox" Style="{StaticResource EditorOption}" AutomationProperties.Name="Stroke width in pixels" SelectionChanged="HandleOptionChanged" />
-            </StackPanel>
-            <StackPanel x:Name="FontSizeOptionPanel" Orientation="Horizontal" Visibility="Collapsed">
-              <Label Content="Size" Target="{Binding ElementName=FontSizeComboBox}" Style="{StaticResource OptionLabel}" />
-              <ComboBox x:Name="FontSizeComboBox" Style="{StaticResource EditorOption}" AutomationProperties.Name="Text size in pixels" SelectionChanged="HandleOptionChanged" />
-            </StackPanel>
-            <StackPanel x:Name="BlurOptionPanel" Orientation="Horizontal" Visibility="Collapsed">
-              <Label Content="Strength" Target="{Binding ElementName=BlurComboBox}" Style="{StaticResource OptionLabel}" />
-              <ComboBox x:Name="BlurComboBox" Style="{StaticResource EditorOption}" AutomationProperties.Name="Blur strength in pixels" SelectionChanged="HandleOptionChanged" />
-            </StackPanel>
-            <StackPanel x:Name="SelectionCommandsPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="8,0,0,0">
-              <Button x:Name="EditTextButton" Content="Edit text" Style="{StaticResource SecondaryButton}"
-                      Visibility="Collapsed" ToolTip="Edit selected text (Enter)" Click="HandleEditSelectedText" Margin="0,0,8,0" />
-              <Button x:Name="DeleteAnnotationButton" Content="Delete" Style="{StaticResource SecondaryButton}"
-                      IsEnabled="False" ToolTip="Delete selected annotation (Delete)" Click="HandleDeleteAnnotation" />
-            </StackPanel>
-            <StackPanel x:Name="CropCommandsPanel" Orientation="Horizontal" Visibility="Collapsed">
-              <Button x:Name="ApplyCropButton" Content="Apply crop" IsEnabled="False" Style="{StaticResource SecondaryButton}"
-                      ToolTip="Apply the selected crop (Enter)" Click="HandleApplyCrop" Margin="0,0,8,0" />
-              <Button x:Name="CancelCropButton" Content="Cancel" Style="{StaticResource SecondaryButton}"
-                      ToolTip="Cancel cropping (Escape)" Click="HandleCancelCrop" Margin="0,0,12,0" />
-              <TextBlock x:Name="CropSizeText" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
-            </StackPanel>
-          </StackPanel>
-        </Border>
-        <ScrollViewer x:Name="ImageScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+        <ScrollViewer x:Name="ImageScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
                       HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" CanContentScroll="False">
           <ScrollViewer.Resources>
             <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="{StaticResource Ink900}" />
@@ -217,13 +310,25 @@
                 <Canvas x:Name="AnnotationCanvas" Background="Transparent" Cursor="Cross" Focusable="True"
                         MouseLeftButtonDown="HandleCanvasMouseDown" MouseMove="HandleCanvasMouseMove"
                         MouseLeftButtonUp="HandleCanvasMouseUp" LostMouseCapture="HandleLostMouseCapture" />
-                <Canvas x:Name="TextOverlayCanvas" IsHitTestVisible="True">
-                  <Border x:Name="TextInputPanel" Visibility="Collapsed" Background="#F2FFFFFF" BorderBrush="{StaticResource AccentStrongBrush}" BorderThickness="1" Padding="3">
+                <Canvas x:Name="TextOverlayCanvas" IsHitTestVisible="True" PreviewKeyDown="HandleTextEntryKeyDown">
+                  <Border x:Name="TextInputPanel" Visibility="Collapsed" Background="#F2FFFFFF" BorderBrush="{StaticResource AccentStrongBrush}" BorderThickness="1" Padding="3"
+                          UseLayoutRounding="False" LayoutUpdated="HandleTextDraftLayoutUpdated">
                     <TextBox x:Name="AnnotationTextBox" Background="Transparent" BorderThickness="0" Padding="0" MinHeight="28"
-                             FontFamily="Segoe UI" AcceptsReturn="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                             AutomationProperties.Name="Text on screenshot" PreviewKeyDown="HandleTextEntryKeyDown"
+                             FontFamily="Segoe UI" AcceptsReturn="True" TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden"
+                             AutomationProperties.Name="Text on screenshot"
                              ToolTip="Ctrl+Enter to place text. Escape to cancel." />
                   </Border>
+                  <StackPanel x:Name="TextGripBar" Orientation="Horizontal" Visibility="{Binding Visibility, ElementName=TextInputPanel}"
+                              Thumb.DragStarted="HandleTextGripDragStarted" Thumb.DragDelta="HandleTextGripDragDelta"
+                              Thumb.DragCompleted="HandleTextGripDragCompleted" PreviewKeyDown="HandleTextGripKeyDown">
+                    <StackPanel.RenderTransform><ScaleTransform x:Name="TextGripScale" /></StackPanel.RenderTransform>
+                    <Thumb x:Name="TextMoveThumb" Style="{StaticResource TextDraftGrip}" Cursor="SizeAll"
+                           Tag="M8,1 V15 M1,8 H15 M5,4 L8,1 11,4 M5,12 L8,15 11,12 M4,5 L1,8 4,11 M12,5 L15,8 12,11"
+                           ToolTip="Drag to move text, or use the arrow keys" AutomationProperties.Name="Move text box" />
+                    <Thumb x:Name="TextWidthThumb" Style="{StaticResource TextDraftGrip}" Cursor="SizeWE"
+                           Tag="M1,8 H15 M5,4 L1,8 5,12 M11,4 L15,8 11,12"
+                           ToolTip="Drag to change the wrap width, or use the arrow keys" AutomationProperties.Name="Change text wrap width" />
+                  </StackPanel>
                 </Canvas>
               </Grid>
             </Viewbox>

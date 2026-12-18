@@ -1,8 +1,11 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using WinUtil.Models;
+using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
+using Pen = System.Windows.Media.Pen;
 using Point = System.Windows.Point;
 using Size = System.Windows.Size;
 
@@ -21,20 +24,40 @@ internal enum ScreenshotResizeHandle
 
 internal static class ScreenshotAnnotationGeometry
 {
+    private const double ConstrainedAngleStep = Math.PI / 4;
     private const double LastPixelOffset = 1;
 
     internal static Rect GetBounds(ScreenshotAnnotation annotation)
     {
         ArgumentNullException.ThrowIfNull(annotation);
 
+        if (annotation.Kind == ScreenshotAnnotationKind.Pen)
+        {
+            var bounds = Rect.Empty;
+            foreach (var sample in annotation.Points) { bounds.Union(sample); }
+            return bounds;
+        }
+
         if (annotation.Kind != ScreenshotAnnotationKind.Text)
         {
             return new Rect(annotation.Start, annotation.End);
         }
 
+        var text = CreateTextLayout(annotation, Brushes.Black);
+        return new Rect(annotation.Start, new Size(annotation.TextWidth ?? text.WidthIncludingTrailingWhitespace, text.Height));
+    }
+
+    internal static FormattedText CreateTextLayout(ScreenshotAnnotation annotation, Brush brush)
+    {
         var text = new FormattedText(annotation.Text, CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight,
-            new Typeface("Segoe UI"), annotation.FontSize, Brushes.Black, 1);
-        return new Rect(annotation.Start, new Size(text.WidthIncludingTrailingWhitespace, text.Height));
+            new Typeface("Segoe UI"), annotation.FontSize, brush, 1);
+        if (annotation.TextWidth is double width)
+        {
+            text.MaxTextWidth = width;
+            text.Trimming = TextTrimming.None;
+        }
+
+        return text;
     }
 
     internal static bool HitTest(ScreenshotAnnotation annotation, Point point, double tolerance)
@@ -48,6 +71,16 @@ internal static class ScreenshotAnnotationGeometry
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         }
 
+        if (annotation.Kind is ScreenshotAnnotationKind.Pen or ScreenshotAnnotationKind.Line)
+        {
+            var geometry = ScreenshotStrokeGeometry.CreateGeometry(annotation);
+            var pen = ScreenshotStrokeGeometry.CreatePen(annotation);
+            if (geometry.StrokeContains(pen, point)) { return true; }
+            if (tolerance == 0) { return false; }
+            var hitPen = new Pen(Brushes.Black, tolerance * 2) { LineJoin = PenLineJoin.Round };
+            return geometry.GetWidenedPathGeometry(pen).StrokeContains(hitPen, point);
+        }
+
         if (annotation.Kind == ScreenshotAnnotationKind.Arrow)
         {
             var direction = annotation.End - annotation.Start;
@@ -59,6 +92,27 @@ internal static class ScreenshotAnnotationGeometry
         var bounds = GetBounds(annotation);
         bounds.Inflate(tolerance, tolerance);
         return bounds.Contains(point);
+    }
+
+    internal static Point ConstrainDragEnd(ScreenshotAnnotationKind kind, Point start, Point end)
+    {
+        ValidatePoint(start);
+        ValidatePoint(end);
+        var offset = end - start;
+
+        if (kind is ScreenshotAnnotationKind.Arrow or ScreenshotAnnotationKind.Line)
+        {
+            var snappedAngle = Math.Round(Math.Atan2(offset.Y, offset.X) / ConstrainedAngleStep) * ConstrainedAngleStep;
+            return start + new Vector(Math.Cos(snappedAngle), Math.Sin(snappedAngle)) * offset.Length;
+        }
+
+        if (kind is ScreenshotAnnotationKind.Rectangle or ScreenshotAnnotationKind.Ellipse)
+        {
+            var side = Math.Max(Math.Abs(offset.X), Math.Abs(offset.Y));
+            return start + new Vector(offset.X < 0 ? -side : side, offset.Y < 0 ? -side : side);
+        }
+
+        return end;
     }
 
     internal static ScreenshotAnnotation Move(ScreenshotAnnotation annotation, Vector offset, int width, int height)
@@ -87,6 +141,11 @@ internal static class ScreenshotAnnotationGeometry
         var appliedOffset = new Vector(
             Math.Clamp(bounds.Left + offset.X, limits.Left, maximumLeft) - bounds.Left,
             Math.Clamp(bounds.Top + offset.Y, limits.Top, maximumTop) - bounds.Top);
+        if (appliedOffset == default) { return annotation; }
+        if (annotation.Kind == ScreenshotAnnotationKind.Pen)
+        {
+            return TransformPen(annotation, point => point + appliedOffset);
+        }
         var start = annotation.Start + appliedOffset;
         var end = annotation.End + appliedOffset;
 
@@ -112,18 +171,18 @@ internal static class ScreenshotAnnotationGeometry
 
         point = new Point(Math.Clamp(point.X, limits.Left, limits.Right), Math.Clamp(point.Y, limits.Top, limits.Bottom));
 
-        if (annotation.Kind == ScreenshotAnnotationKind.Arrow)
+        if (annotation.Kind is ScreenshotAnnotationKind.Arrow or ScreenshotAnnotationKind.Line)
         {
             var changed = handle switch
             {
                 ScreenshotResizeHandle.Start => annotation with { Start = point },
                 ScreenshotResizeHandle.End => annotation with { End = point },
-                _ => throw new ArgumentException("Arrows resize using their endpoints.", nameof(handle))
+                _ => throw new ArgumentException("Lines and arrows resize using their endpoints.", nameof(handle))
             };
             return changed.Start == changed.End ? annotation : changed;
         }
 
-        var bounds = new Rect(annotation.Start, annotation.End);
+        var bounds = GetBounds(annotation);
         var (originalCorner, opposite) = handle switch
         {
             ScreenshotResizeHandle.TopLeft => (bounds.TopLeft, bounds.BottomRight),
@@ -132,9 +191,26 @@ internal static class ScreenshotAnnotationGeometry
             ScreenshotResizeHandle.BottomRight => (bounds.BottomRight, bounds.TopLeft),
             _ => throw new ArgumentException("Shapes resize using their corners.", nameof(handle))
         };
-        return point == originalCorner || point.X == opposite.X || point.Y == opposite.Y
-            ? annotation
-            : annotation with { Start = opposite, End = point };
+        if (point == originalCorner || (bounds.Width > 0 && point.X == opposite.X) || (bounds.Height > 0 && point.Y == opposite.Y))
+        {
+            return annotation;
+        }
+        if (annotation.Kind == ScreenshotAnnotationKind.Pen)
+        {
+            var scaleX = bounds.Width == 0 ? 1 : (point.X - opposite.X) / (originalCorner.X - opposite.X);
+            var scaleY = bounds.Height == 0 ? 1 : (point.Y - opposite.Y) / (originalCorner.Y - opposite.Y);
+            if (scaleX == 1 && scaleY == 1) { return annotation; }
+            return TransformPen(annotation, sample => new Point(
+                opposite.X + (sample.X - opposite.X) * scaleX,
+                opposite.Y + (sample.Y - opposite.Y) * scaleY));
+        }
+        return annotation with { Start = opposite, End = point };
+    }
+
+    private static ScreenshotAnnotation TransformPen(ScreenshotAnnotation annotation, Func<Point, Point> transform)
+    {
+        var points = annotation.Points.Select(transform).ToImmutableArray();
+        return annotation with { Points = points, Start = points[0], End = points[^1] };
     }
 
     private static void ValidatePoint(Point point)

@@ -232,7 +232,6 @@ public partial class App : System.Windows.Application
         settingsWindow = null;
     }
 
-    private void ApplyWidgetSettings(WidgetSettings settings)
     private void ToggleTaskLister()
     {
         if (isExiting || widgetWindow is null)
@@ -249,6 +248,7 @@ public partial class App : System.Windows.Application
         taskListerWindow.Toggle(widgetWindow.CurrentSettings.TaskListerHeightPercent);
     }
 
+    private void ApplyWidgetSettings(WidgetSettings settings)
     {
         widgetWindow?.ApplySettings(settings);
         screenshotCaptureListener?.CancelPendingCapture();
@@ -399,7 +399,7 @@ public partial class App : System.Windows.Application
         }
 
         var currentOptions = widgetWindow.CurrentSettings.ScreenshotEditor;
-        var options = editor.Options.MergeChanges(editor.InitialOptions, currentOptions);
+        var options = editor.DrawingOptions.MergeChanges(editor.InitialOptions, currentOptions);
 
         if (options == currentOptions)
         {
@@ -450,7 +450,6 @@ public partial class App : System.Windows.Application
 
     private string? TryApplySpotlightShortcuts(SpotlightShortcuts shortcuts) => ApplySpotlightShortcuts(spotlightShortcutManager, shortcuts);
 
-    private string? TryApplyStartup(bool enabled)
     private void HandleShortcutAction(string actionId)
     {
         if (actionId == SpotlightShortcuts.TaskListerBindingId)
@@ -462,6 +461,7 @@ public partial class App : System.Windows.Application
         spotlightController?.ExecuteAction(actionId);
     }
 
+    private string? TryApplyStartup(bool enabled)
     {
         try
         {

@@ -17,14 +17,20 @@ internal sealed record ScreenshotEditorOptions
 
     public double StrokeWidth { get; init; } = DefaultStrokeWidth;
 
+    public ScreenshotLineStyle LineStyle { get; init; } = ScreenshotLineStyle.Solid;
+
     public double FontSize { get; init; } = DefaultFontSize;
 
     public double BlurRadius { get; init; } = DefaultBlurRadius;
 
+    public ScreenshotAnnotationKind Tool { get; init; } = ScreenshotAnnotationKind.Arrow;
+
     internal ScreenshotEditorOptions Normalize() => this with
     {
+        Tool = Enum.IsDefined(Tool) ? Tool : ScreenshotAnnotationKind.Arrow,
         Color = IsHexColor(Color) ? Color.ToUpperInvariant() : DefaultColor,
         StrokeWidth = NormalizeNumber(StrokeWidth, MinimumStrokeWidth, MaximumStrokeWidth, DefaultStrokeWidth),
+        LineStyle = Enum.IsDefined(LineStyle) ? LineStyle : ScreenshotLineStyle.Solid,
         FontSize = NormalizeNumber(FontSize, MinimumFontSize, MaximumFontSize, DefaultFontSize),
         BlurRadius = NormalizeNumber(BlurRadius, MinimumBlurRadius, MaximumBlurRadius, DefaultBlurRadius)
     };
@@ -38,8 +44,10 @@ internal sealed record ScreenshotEditorOptions
         {
             Color = Color != initial.Color ? Color : current.Color,
             StrokeWidth = StrokeWidth != initial.StrokeWidth ? StrokeWidth : current.StrokeWidth,
+            LineStyle = LineStyle != initial.LineStyle ? LineStyle : current.LineStyle,
             FontSize = FontSize != initial.FontSize ? FontSize : current.FontSize,
-            BlurRadius = BlurRadius != initial.BlurRadius ? BlurRadius : current.BlurRadius
+            BlurRadius = BlurRadius != initial.BlurRadius ? BlurRadius : current.BlurRadius,
+            Tool = Tool != initial.Tool ? Tool : current.Tool
         }).Normalize();
     }
 

@@ -118,6 +118,54 @@ internal static partial class ScreenshotEditorWindowTests
         finally { window.Close(); }
     });
 
+    internal static void HistoryCopiesSelectedOriginalWithoutOpeningAnEditor() => RunOnStaThread(() =>
+    {
+        EnsureApplicationResources();
+        using var directory = new TemporaryDirectory();
+        var store = new ScreenshotHistoryStore(directory.PathFor("history"));
+        BitmapSource? copied = null;
+        var editorCount = 0;
+        var clipboardBusy = false;
+        var window = new ScreenshotHistoryWindow(store, _ => editorCount++, image =>
+        {
+            if (clipboardBusy) { throw new System.Runtime.InteropServices.ExternalException("Clipboard busy."); }
+            copied = image;
+        });
+        try
+        {
+            window.Show();
+            TestAssert.False(window.CopyImageButton.IsEnabled);
+            var original = CreateImage(ScreenshotHistoryStore.MaximumPreviewDimensionPixels + 1, TestImageHeight, StandardDpi);
+            var entry = store.Add(original, ScreenshotHistorySource.Capture);
+            store.Add(CreateImage(TestImageWidth, TestImageHeight, StandardDpi), ScreenshotHistorySource.Import);
+            window.RefreshHistory();
+            window.HistoryList.SelectedItem = window.HistoryList.Items.Cast<ScreenshotHistoryEntry>().Single(item => item.FileName == entry.FileName);
+            TestAssert.True(window.CopyImageButton.IsEnabled);
+            TestAssert.True(((BitmapSource)window.PreviewImage.Source).PixelWidth < original.PixelWidth);
+            window.CopyImageButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            TestAssert.Equal(original.PixelWidth, copied!.PixelWidth);
+            TestAssert.SequenceEqual(Pixels(original), Pixels(copied));
+            TestAssert.True(window.StatusText.Text.Contains("copied", StringComparison.Ordinal));
+            TestAssert.Equal(2, store.List().Count);
+            TestAssert.Equal(0, editorCount);
+
+            copied = null;
+            clipboardBusy = true;
+            window.CopyImageButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            TestAssert.True(window.StatusText.Text.Contains("Could not copy", StringComparison.Ordinal));
+            TestAssert.Equal(null, copied);
+            TestAssert.True(window.CopyImageButton.IsEnabled);
+            clipboardBusy = false;
+            File.Move(directory.PathFor("history", entry.FileName), directory.PathFor("removed.png"));
+            window.CopyImageButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            TestAssert.True(window.StatusText.Text.Contains("Could not copy", StringComparison.Ordinal));
+            TestAssert.Equal(null, copied);
+            window.HistoryList.SelectedIndex = -1;
+            TestAssert.False(window.CopyImageButton.IsEnabled);
+        }
+        finally { window.Close(); }
+    });
+
     internal static void ScreenshotTitleBarControlsPreserveCloseProtectionAndHistoryAction() => RunOnStaThread(() =>
     {
         EnsureApplicationResources();

@@ -6,7 +6,8 @@ using WinUtil.Services;
 using Canvas = System.Windows.Controls.Canvas;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
-using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
+using ListBox = System.Windows.Controls.ListBox;
+using ListBoxItem = System.Windows.Controls.ListBoxItem;
 using Point = System.Windows.Point;
 using Rectangle = System.Windows.Shapes.Rectangle;
 
@@ -19,7 +20,11 @@ public partial class ScreenshotEditorWindow
     private const double SelectionOutlineWidth = 1;
     private const double MinimumViewScale = 0.01;
     private const double MinimumSelectionDragDistance = 1;
+    private const double NudgeDistance = 1;
+    private const double LargeNudgeDistance = 10;
+    private const double DuplicateOffset = 12;
     private int? selectedAnnotationIndex;
+    private ScreenshotEditorOptions? drawingOptionsBeforeSelection;
     private int? editingAnnotationIndex;
     private bool isSelecting;
     private Point? selectionDragStart;
@@ -28,6 +33,7 @@ public partial class ScreenshotEditorWindow
     private ScreenshotResizeHandle selectionDragHandle;
 
     internal int? SelectedAnnotationIndex => selectedAnnotationIndex;
+    internal ScreenshotEditorOptions DrawingOptions => drawingOptionsBeforeSelection ?? Options;
     internal IReadOnlyList<ScreenshotAnnotation> Annotations => document.Annotations;
 
     private ScreenshotAnnotation? SelectedAnnotation => selectedAnnotationIndex is int index && index < document.Annotations.Length
@@ -44,27 +50,63 @@ public partial class ScreenshotEditorWindow
         FinishTextEntry(commit: true);
         CancelDrag();
         SelectTool.IsChecked = true;
-        selectedAnnotationIndex = null;
+        SelectAnnotation(FindAnnotationAt(point));
+        return selectedAnnotationIndex;
+    }
 
+    private int? FindAnnotationAt(Point point)
+    {
+        if (!new Rect(0, 0, document.Width, document.Height).Contains(point))
+        {
+            return null;
+        }
+
+        var outputTolerance = SelectionHitTolerance / ViewScale;
         for (var index = document.Annotations.Length - 1; index >= 0; index--)
         {
             var annotation = document.Annotations[index];
             var transform = document.GetAnnotationToOutput(annotation);
             var inverse = transform;
             inverse.Invert();
-            var tolerance = SelectionHitTolerance / ViewScale / MinimumAxisScale(transform);
-            if (new Rect(0, 0, document.Width, document.Height).Contains(point)
-                && ScreenshotAnnotationGeometry.HitTest(annotation, inverse.Transform(point), tolerance))
+            var tolerance = outputTolerance / MinimumAxisScale(transform);
+            if (ScreenshotAnnotationGeometry.HitTest(annotation, inverse.Transform(point), tolerance))
             {
-                selectedAnnotationIndex = index;
-                break;
+                return index;
             }
         }
 
-        LoadSelectedOptions();
+        return null;
+    }
+
+    private void SelectAnnotation(int? index)
+    {
+        if (index is null)
+        {
+            ClearSelectedAnnotation();
+        }
+        else
+        {
+            if (!isSelecting || document.Annotations[index.Value].Kind == ScreenshotAnnotationKind.Line)
+            {
+                drawingOptionsBeforeSelection ??= Options;
+            }
+
+            selectedAnnotationIndex = index;
+            LoadSelectedOptions();
+        }
+
         UpdateToolOptions();
         DrawSelection();
-        return selectedAnnotationIndex;
+    }
+
+    private void ClearSelectedAnnotation()
+    {
+        selectedAnnotationIndex = null;
+        if (drawingOptionsBeforeSelection is { } drawingOptions)
+        {
+            drawingOptionsBeforeSelection = null;
+            SetEditorOptions(drawingOptions);
+        }
     }
 
     internal bool BeginSelectionDrag(Point point)
@@ -80,6 +122,11 @@ public partial class ScreenshotEditorWindow
             handle = ScreenshotResizeHandle.Move;
         }
 
+        return StartSelectionDrag(point, handle.Value);
+    }
+
+    private bool StartSelectionDrag(Point point, ScreenshotResizeHandle handle)
+    {
         if (SelectedAnnotation is not { } annotation)
         {
             return false;
@@ -88,7 +135,7 @@ public partial class ScreenshotEditorWindow
         selectionDragStart = point;
         selectionDragOriginal = annotation;
         selectionDragPreview = annotation;
-        selectionDragHandle = handle.Value;
+        selectionDragHandle = handle;
         return true;
     }
 
@@ -107,7 +154,8 @@ public partial class ScreenshotEditorWindow
         var localOffset = inverse.Transform(point) - inverse.Transform(start);
         var limits = document.GetAnnotationLocalBounds(original);
 
-        if (offset.Length * ViewScale < MinimumSelectionDragDistance)
+        var belowThreshold = isSelecting ? offset.Length * ViewScale < MinimumSelectionDragDistance : !IsDrawingDrag(start, point);
+        if (belowThreshold)
         {
             selectionDragPreview = original;
         }
@@ -151,10 +199,87 @@ public partial class ScreenshotEditorWindow
         }
 
         document.Remove(index);
-        selectedAnnotationIndex = null;
+        ClearSelectedAnnotation();
         UpdateToolOptions();
         RefreshImage();
         SetStatus("Annotation deleted. Ctrl+Z to undo.");
+    }
+
+    internal bool HandleSelectionKey(Key key, ModifierKeys modifiers)
+    {
+        if (SelectedAnnotation is null || editingAnnotationIndex is not null)
+        {
+            return false;
+        }
+
+        if (key == Key.D && modifiers == ModifierKeys.Control)
+        {
+            return DuplicateSelectedAnnotation();
+        }
+
+        if (modifiers is not (ModifierKeys.None or ModifierKeys.Shift))
+        {
+            return false;
+        }
+
+        var distance = modifiers == ModifierKeys.Shift ? LargeNudgeDistance : NudgeDistance;
+        Vector? offset = key switch
+        {
+            Key.Left => new Vector(-distance, 0),
+            Key.Right => new Vector(distance, 0),
+            Key.Up => new Vector(0, -distance),
+            Key.Down => new Vector(0, distance),
+            _ => null
+        };
+
+        if (offset is not Vector nudge)
+        {
+            return false;
+        }
+
+        NudgeSelectedAnnotation(nudge);
+        return true;
+    }
+
+    internal void NudgeSelectedAnnotation(Vector outputOffset)
+    {
+        if (selectedAnnotationIndex is not int index || SelectedAnnotation is not { } annotation)
+        {
+            return;
+        }
+
+        CancelDrag();
+        var moved = MoveInOutputSpace(annotation, outputOffset);
+        if (moved == annotation)
+        {
+            return;
+        }
+
+        document.Replace(index, moved);
+        RefreshImage();
+    }
+
+    internal bool DuplicateSelectedAnnotation()
+    {
+        if (SelectedAnnotation is not { } annotation)
+        {
+            return false;
+        }
+
+        FinishTextEntry(commit: true);
+        CancelDrag();
+        document.Add(MoveInOutputSpace(annotation, new Vector(DuplicateOffset, DuplicateOffset)));
+        selectedAnnotationIndex = document.Annotations.Length - 1;
+        RefreshImage();
+        SetStatus("Annotation duplicated. Ctrl+Z to undo.");
+        return true;
+    }
+
+    private ScreenshotAnnotation MoveInOutputSpace(ScreenshotAnnotation annotation, Vector outputOffset)
+    {
+        var inverse = document.GetAnnotationToOutput(annotation);
+        inverse.Invert();
+        return ScreenshotAnnotationGeometry.Move(annotation, inverse.Transform(outputOffset), document.GetAnnotationLocalBounds(annotation));
     }
 
     internal void BeginSelectedTextEdit()
@@ -167,9 +292,9 @@ public partial class ScreenshotEditorWindow
         }
 
         editingAnnotationIndex = index;
-        var projected = document.GetAnnotationToOutput(annotation).Transform(annotation.Start);
-        var visibleAnchor = new Point(Math.Clamp(projected.X, 0, document.Width - LastPixelOffset), Math.Clamp(projected.Y, 0, document.Height - LastPixelOffset));
-        OpenTextEntry(visibleAnchor, annotation.Text);
+        ScreenshotImage.Source = document.RenderWithout(index);
+        DrawSelection();
+        OpenTextEntry(annotation.Start, annotation.Text, annotation.TextWidth);
         AnnotationTextBox.SelectAll();
     }
 
@@ -180,6 +305,7 @@ public partial class ScreenshotEditorWindow
             { LocalToSource = document.OutputToSource };
         return annotation with
         {
+            Start = anchor, End = annotation.End + (anchor - annotation.Start), TextWidth = textDraftWidth,
             Color = (Color)ColorConverter.ConvertFromString(Options.Color), StrokeWidth = Options.StrokeWidth,
             Text = AnnotationTextBox.Text, FontSize = Options.FontSize, BlurRadius = Options.BlurRadius
         };
@@ -187,7 +313,7 @@ public partial class ScreenshotEditorWindow
 
     private void ApplySelectedOptions()
     {
-        if (!isSelecting || SelectedAnnotation is not { } annotation || selectedAnnotationIndex is not int index || editingAnnotationIndex is not null)
+        if (SelectedAnnotation is not { } annotation || selectedAnnotationIndex is not int index || editingAnnotationIndex is not null)
         {
             UpdateUnsavedTitle();
             return;
@@ -197,6 +323,12 @@ public partial class ScreenshotEditorWindow
         {
             ScreenshotAnnotationKind.Blur => annotation with { BlurRadius = Options.BlurRadius },
             ScreenshotAnnotationKind.Text => annotation with { Color = (Color)ColorConverter.ConvertFromString(Options.Color), FontSize = Options.FontSize },
+            ScreenshotAnnotationKind.Line => annotation with
+            {
+                Color = (Color)ColorConverter.ConvertFromString(Options.Color),
+                StrokeWidth = Options.StrokeWidth,
+                LineStyle = Options.LineStyle
+            },
             _ => annotation with { Color = (Color)ColorConverter.ConvertFromString(Options.Color), StrokeWidth = Options.StrokeWidth }
         };
         document.Replace(index, updated);
@@ -210,57 +342,66 @@ public partial class ScreenshotEditorWindow
             return;
         }
 
-        isInitializing = true;
+        SetEditorOptions(DrawingOptions with
+        {
+            Color = annotation.Color.ToString(),
+            StrokeWidth = annotation.StrokeWidth,
+            FontSize = annotation.FontSize,
+            LineStyle = annotation.Kind == ScreenshotAnnotationKind.Line ? annotation.LineStyle : DrawingOptions.LineStyle,
+            BlurRadius = annotation.BlurRadius
+        });
+    }
 
+    private void SetEditorOptions(ScreenshotEditorOptions options)
+    {
+        var wasInitializing = isInitializing;
+        isInitializing = true;
         try
         {
-            Options = new ScreenshotEditorOptions
-            {
-                Color = annotation.Color.ToString(),
-                StrokeWidth = annotation.StrokeWidth,
-                FontSize = annotation.FontSize,
-                BlurRadius = annotation.BlurRadius
-            };
-
-            if (!ColorComboBox.Items.Cast<ComboBoxItem>().Any(item => Equals(item.Tag, Options.Color)))
-            {
-                ColorComboBox.Items.Add(CreateColorOption("Custom", Options.Color));
-            }
-
-            ColorComboBox.SelectedValue = Options.Color;
-            EnsureNumericOption(StrokeComboBox, Options.StrokeWidth);
-            EnsureNumericOption(FontSizeComboBox, Options.FontSize);
-            EnsureNumericOption(BlurComboBox, Options.BlurRadius);
+            Options = options;
+            SelectColorOption(Options.Color);
+            SelectNumericOption(StrokePicker, Options.StrokeWidth);
+            SelectNumericOption(FontSizePicker, Options.FontSize);
+            SelectNumericOption(BlurPicker, Options.BlurRadius);
+            LineStylePicker.SelectedValue = Options.LineStyle;
             UpdateTextEntryStyle();
         }
         finally
         {
-            isInitializing = false;
+            isInitializing = wasInitializing;
         }
     }
 
-    private static void EnsureNumericOption(System.Windows.Controls.ComboBox comboBox, double value)
+    private void SelectNumericOption(ListBox picker, double value)
     {
-        if (!comboBox.Items.Cast<ComboBoxItem>().Any(item => Equals(item.Tag, value)))
+        if (!picker.Items.Cast<ListBoxItem>().Any(item => Equals(item.Tag, value)))
         {
-            comboBox.Items.Add(new ComboBoxItem { Content = $"{value:0.##} px", Tag = value });
+            picker.Items.Add(CreateNumericOption(picker, value));
         }
 
-        comboBox.SelectedValue = value;
+        picker.SelectedValue = value;
     }
 
     private void UpdateToolOptions()
     {
-        var kind = isCropping ? null : isSelecting ? SelectedAnnotation?.Kind : selectedTool;
+        var selection = SelectedAnnotation;
+        var kind = isCropping || isSelecting ? selection?.Kind : selection?.Kind ?? selectedTool;
         ColorOptionPanel.Visibility = kind is null or ScreenshotAnnotationKind.Blur ? Visibility.Collapsed : Visibility.Visible;
         StrokeOptionPanel.Visibility = kind is null or ScreenshotAnnotationKind.Text or ScreenshotAnnotationKind.Blur ? Visibility.Collapsed : Visibility.Visible;
         FontSizeOptionPanel.Visibility = kind == ScreenshotAnnotationKind.Text ? Visibility.Visible : Visibility.Collapsed;
         BlurOptionPanel.Visibility = kind == ScreenshotAnnotationKind.Blur ? Visibility.Visible : Visibility.Collapsed;
-        SelectionCommandsPanel.Visibility = isSelecting ? Visibility.Visible : Visibility.Collapsed;
+        LineStyleOptionPanel.Visibility = kind == ScreenshotAnnotationKind.Line ? Visibility.Visible : Visibility.Collapsed;
+        SelectionCommandsPanel.Visibility = isSelecting || selection is not null ? Visibility.Visible : Visibility.Collapsed;
         CropCommandsPanel.Visibility = isCropping ? Visibility.Visible : Visibility.Collapsed;
         DeleteAnnotationButton.IsEnabled = SelectedAnnotation is not null;
-        EditTextButton.Visibility = isSelecting && kind == ScreenshotAnnotationKind.Text ? Visibility.Visible : Visibility.Collapsed;
-        ActiveToolText.Text = isCropping ? "Crop" : isSelecting ? "Select" : selectedTool == ScreenshotAnnotationKind.Blur ? "Blur area" : selectedTool.ToString();
+        EditTextButton.Visibility = selection?.Kind == ScreenshotAnnotationKind.Text ? Visibility.Visible : Visibility.Collapsed;
+        ActiveToolText.Text = (isCropping, isSelecting, selection) switch
+        {
+            (true, _, _) => "Crop",
+            (_, true, _) => "Select",
+            (_, _, { } mark) => $"Edit {mark.Kind.ToString().ToLowerInvariant()}",
+            _ => selectedTool == ScreenshotAnnotationKind.Blur ? "Blur area" : selectedTool.ToString()
+        };
     }
 
     private void HandleDeleteAnnotation(object sender, RoutedEventArgs e) => DeleteSelectedAnnotation();
@@ -293,7 +434,7 @@ public partial class ScreenshotEditorWindow
             yield break;
         }
 
-        if (annotation.Kind == ScreenshotAnnotationKind.Arrow)
+        if (annotation.Kind is ScreenshotAnnotationKind.Arrow or ScreenshotAnnotationKind.Line)
         {
             yield return (ScreenshotResizeHandle.Start, annotation.Start);
             yield return (ScreenshotResizeHandle.End, annotation.End);
@@ -301,6 +442,10 @@ public partial class ScreenshotEditorWindow
         }
 
         var bounds = ScreenshotAnnotationGeometry.GetBounds(annotation);
+        if (annotation.Kind == ScreenshotAnnotationKind.Pen && bounds.Width == 0 && bounds.Height == 0)
+        {
+            yield break;
+        }
         yield return (ScreenshotResizeHandle.TopLeft, bounds.TopLeft);
         yield return (ScreenshotResizeHandle.TopRight, bounds.TopRight);
         yield return (ScreenshotResizeHandle.BottomLeft, bounds.BottomLeft);
@@ -337,7 +482,7 @@ public partial class ScreenshotEditorWindow
 
         AnnotationCanvas.Children.Clear();
 
-        if (!isSelecting || (preview ?? SelectedAnnotation) is not { } annotation)
+        if (editingAnnotationIndex is not null || (preview ?? SelectedAnnotation) is not { } annotation)
         {
             return;
         }

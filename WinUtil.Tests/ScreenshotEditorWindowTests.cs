@@ -121,7 +121,7 @@ internal static partial class ScreenshotEditorWindowTests
             TestAssert.SequenceEqual(initial, Pixels(window.RenderedImage));
 
             window.BeginTextEntry(new Point(16, 16));
-            window.AnnotationTextBox.Text = "Saved text that stays on one explicit line until a newline\nSecond line";
+            window.AnnotationTextBox.Text = "Saved text with an explicit line break\nSecond line";
             window.SavePng(directory.PathFor("pending-text.png"));
             TestAssert.Equal(Visibility.Collapsed, window.TextInputPanel.Visibility);
             TestAssert.False(initial.SequenceEqual(Pixels(window.RenderedImage)));
@@ -161,10 +161,10 @@ internal static partial class ScreenshotEditorWindowTests
                 TestAssert.True(rejected);
             }
 
-            window.ColorComboBox.SelectedValue = "#FFFFFFFF";
+            window.ColorPicker.SelectedValue = "#FFFFFFFF";
             window.BeginTextEntry(new Point(16, 16));
             TestAssert.Equal((System.Windows.Media.Brush)window.FindResource("SurfaceBrush"), window.TextInputPanel.Background);
-            TestAssert.Equal(TextWrapping.NoWrap, window.AnnotationTextBox.TextWrapping);
+            TestAssert.Equal(TextWrapping.Wrap, window.AnnotationTextBox.TextWrapping);
             window.FinishTextEntry(commit: false);
         }
         finally
@@ -226,17 +226,17 @@ internal static partial class ScreenshotEditorWindowTests
         {
             TestAssert.Equal(options, window.Options);
             TestAssert.Equal(options, window.InitialOptions);
-            TestAssert.Equal(options.Color, (string)window.ColorComboBox.SelectedValue);
-            TestAssert.Equal(options.StrokeWidth, (double)window.StrokeComboBox.SelectedValue);
-            TestAssert.Equal(options.FontSize, (double)window.FontSizeComboBox.SelectedValue);
-            TestAssert.Equal(options.BlurRadius, (double)window.BlurComboBox.SelectedValue);
-            window.StrokeComboBox.SelectedValue = 8d;
+            TestAssert.Equal(options.Color, (string)window.ColorPicker.SelectedValue);
+            TestAssert.Equal(options.StrokeWidth, (double)window.StrokePicker.SelectedValue);
+            TestAssert.Equal(options.FontSize, (double)window.FontSizePicker.SelectedValue);
+            TestAssert.Equal(options.BlurRadius, (double)window.BlurPicker.SelectedValue);
+            window.StrokePicker.SelectedValue = 8d;
             TestAssert.Equal(8d, window.Options.StrokeWidth);
-            window.FontSizeComboBox.SelectedValue = 48d;
+            window.FontSizePicker.SelectedValue = 48d;
             TestAssert.Equal(48d, window.Options.FontSize);
-            window.BlurComboBox.SelectedValue = 32d;
+            window.BlurPicker.SelectedValue = 32d;
             TestAssert.Equal(32d, window.Options.BlurRadius);
-            window.ColorComboBox.SelectedValue = ScreenshotEditorOptions.DefaultColor;
+            window.ColorPicker.SelectedValue = ScreenshotEditorOptions.DefaultColor;
             TestAssert.Equal(ScreenshotEditorOptions.DefaultColor, window.Options.Color);
             TestAssert.Equal(options, window.InitialOptions);
         }
@@ -346,16 +346,18 @@ internal static partial class ScreenshotEditorWindowTests
             window.AnnotationTextBox.Text = "Review this section";
             window.CommitAnnotation(new Point(660, 224), new Point(660, 224));
             window.BlurTool.IsChecked = true;
-            window.BlurComboBox.SelectedValue = 32d;
+            window.BlurPicker.SelectedValue = 32d;
             window.CommitAnnotation(new Point(190, 346), new Point(544, 378));
+            window.ArrowTool.IsChecked = true;
             window.Show();
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(previewPath))!);
             ExportEditorPreview(window, previewPath);
             var previewDirectory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(previewPath))!;
             window.TextTool.IsChecked = true;
-            window.ColorComboBox.SelectedValue = "#FFFFFFFF";
+            window.ColorPicker.SelectedValue = "#FFFFFFFF";
             window.BeginTextEntry(new Point(260, 200));
             window.AnnotationTextBox.Text = "Type directly on the screenshot";
+            window.ResizeTextDraft(-150);
             ExportEditorPreview(window, System.IO.Path.Combine(previewDirectory, "screenshot-editor-text.png"));
             window.FinishTextEntry(commit: false);
             window.Width = window.MinWidth;
@@ -394,7 +396,8 @@ internal static partial class ScreenshotEditorWindowTests
         EnsureApplicationResources();
         using var directory = new TemporaryDirectory();
         var image = CreateImage(TestImageWidth, TestImageHeight, HighDpi);
-        var window = new ScreenshotEditorWindow(image);
+        BitmapSource? clipboardImage = null;
+        var window = new ScreenshotEditorWindow(image, copyImage: bitmap => clipboardImage = bitmap);
 
         try
         {
@@ -405,6 +408,13 @@ internal static partial class ScreenshotEditorWindowTests
             window.CommitAnnotation(new Point(18, 20), new Point(18, 20));
             window.BlurTool.IsChecked = true;
             window.CommitAnnotation(new Point(40, 40), new Point(100, 72));
+            window.PenTool.IsChecked = true;
+            window.BeginCanvasGesture(new Point(10, 90));
+            window.PreviewCanvasGesture(new Point(40, 76));
+            window.CompleteCanvasGesture(new Point(65, 90));
+            window.LineTool.IsChecked = true;
+            window.LineStylePicker.SelectedValue = ScreenshotLineStyle.Double;
+            window.CommitAnnotation(new Point(80, 87), new Point(145, 87));
             var path = directory.PathFor("edited.png");
             window.SavePng(path);
 
@@ -415,6 +425,8 @@ internal static partial class ScreenshotEditorWindowTests
             TestAssert.Equal(TestImageHeight, decoded.Frames[0].PixelHeight);
             var normalized = new FormatConvertedBitmap(decoded.Frames[0], PixelFormats.Pbgra32, null, 0);
             var expectedPixels = Pixels(window.RenderedImage);
+            CompleteTask(window.CopyImageAsync());
+            TestAssert.SequenceEqual(expectedPixels, Pixels(clipboardImage!));
             var actualPixels = Pixels(normalized);
             if (!expectedPixels.SequenceEqual(actualPixels))
             {

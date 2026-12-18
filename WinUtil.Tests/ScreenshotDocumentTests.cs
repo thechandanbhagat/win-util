@@ -74,6 +74,11 @@ internal static partial class ScreenshotDocumentTests
             valid with { BlurRadius = ScreenshotDocument.MaximumBlurRadius + 1 },
             valid with { Text = null! },
             valid with { Text = new string('a', ScreenshotDocument.MaximumTextLength + 1) },
+            valid with { TextWidth = 20 },
+            valid with { Kind = ScreenshotAnnotationKind.Text, Text = "text", TextWidth = double.NaN },
+            valid with { Kind = ScreenshotAnnotationKind.Text, Text = "text", TextWidth = double.PositiveInfinity },
+            valid with { Kind = ScreenshotAnnotationKind.Text, Text = "text", TextWidth = 0 },
+            valid with { Kind = ScreenshotAnnotationKind.Text, Text = "text", TextWidth = ScreenshotDocument.MaximumSourceDimension + 1 },
             valid with { Kind = ScreenshotAnnotationKind.Text, Text = "" },
             valid with { Kind = ScreenshotAnnotationKind.Text, Text = " \n\t" },
             valid with { Kind = ScreenshotAnnotationKind.Text, Text = "text", Start = new Point(FixtureWidth, 0) },
@@ -113,9 +118,75 @@ internal static partial class ScreenshotDocumentTests
             FontSize = ScreenshotDocument.MaximumFontSize
         });
         document.Add(CreateAnnotation(ScreenshotAnnotationKind.Blur) with { BlurRadius = ScreenshotDocument.MaximumBlurRadius });
+        document.Add(CreateAnnotation(ScreenshotAnnotationKind.Text) with { Text = "A", TextWidth = ScreenshotDocument.MaximumSourceDimension });
 
         TestAssert.True(document.HasAnnotations);
         TestAssert.Equal(FixtureWidth, document.Render().PixelWidth);
+    });
+
+    internal static void WrappedTextBoundsMatchRenderedLinesAndSurviveTransforms() => RunOnStaThread(() =>
+    {
+        const int imageSize = 160;
+        const int boxWidth = 42;
+        var document = new ScreenshotDocument(CreateBitmap(imageSize, imageSize));
+        var anchor = new Point(12, 16);
+        var label = new ScreenshotAnnotation(ScreenshotAnnotationKind.Text, anchor, anchor, Colors.Black,
+            Text: "one two\nverylongidentifier", FontSize: 16);
+        var natural = ScreenshotAnnotationGeometry.GetBounds(label);
+        var wrapped = label with { TextWidth = boxWidth };
+        var box = ScreenshotAnnotationGeometry.GetBounds(wrapped);
+        TestAssert.Equal((double)boxWidth, box.Width);
+        TestAssert.True(natural.Width > box.Width);
+        TestAssert.True(box.Height > natural.Height);
+        TestAssert.True(ScreenshotAnnotationGeometry.HitTest(wrapped, new Point(box.Left + 1, box.Bottom - 1), 0));
+        TestAssert.False(ScreenshotAnnotationGeometry.HitTest(wrapped, new Point(box.Right + 1, box.Top), 0));
+
+        document.Add(wrapped);
+        var rendered = ReadPixels(document.Render());
+        var ink = InkBounds(rendered, imageSize, imageSize);
+        TestAssert.True(box.Contains(ink));
+        TestAssert.True(ink.Bottom > natural.Bottom);
+
+        document.RotateClockwise();
+        var rotatedInk = InkBounds(ReadPixels(document.Render()), imageSize, imageSize);
+        var rotatedBox = new MatrixTransform(document.GetAnnotationToOutput(wrapped)).TransformBounds(box);
+        TestAssert.True(rotatedBox.Contains(rotatedInk));
+        document.Undo();
+        TestAssert.SequenceEqual(rendered, ReadPixels(document.Render()));
+
+        var moved = ScreenshotAnnotationGeometry.Move(wrapped, new Vector(20, 10), imageSize, imageSize);
+        TestAssert.Equal(box.Size, ScreenshotAnnotationGeometry.GetBounds(moved).Size);
+        TestAssert.Equal(anchor + new Vector(20, 10), moved.Start);
+        document.Replace(0, moved with { TextWidth = ScreenshotDocument.MinimumTextWidth });
+        var thinImage = document.Render();
+        AssertOutsideRegionUnchanged(ReadPixels(CreateBitmap(imageSize, imageSize)), ReadPixels(thinImage), imageSize, imageSize,
+            new Int32Rect((int)moved.Start.X, (int)moved.Start.Y, (int)ScreenshotDocument.MinimumTextWidth, imageSize - (int)moved.Start.Y));
+    });
+
+    internal static void RenderWithoutTextPreservesLayersAndHistory() => RunOnStaThread(() =>
+    {
+        var source = CreateBitmap(FixtureWidth, FixtureHeight);
+        var document = new ScreenshotDocument(source);
+        ExpectException<ArgumentOutOfRangeException>(() => document.RenderWithout(0));
+        var rectangle = CreateAnnotation(ScreenshotAnnotationKind.Rectangle);
+        var blur = CreateAnnotation(ScreenshotAnnotationKind.Blur) with { End = new Point(42, 33) };
+        var label = CreateAnnotation(ScreenshotAnnotationKind.Text) with { Text = "Label", TextWidth = 35 };
+        document.Add(rectangle);
+        document.Add(label);
+        document.Add(blur);
+        var withLabel = document.State;
+        var reference = new ScreenshotDocument(source);
+        reference.Add(rectangle);
+        reference.Add(blur);
+
+        TestAssert.SequenceEqual(ReadPixels(reference.Render()), ReadPixels(document.RenderWithout(1)));
+        TestAssert.True(document.HasSameContent(withLabel));
+        ExpectException<ArgumentOutOfRangeException>(() => document.RenderWithout(-1));
+        ExpectException<ArgumentOutOfRangeException>(() => document.RenderWithout(document.Annotations.Length));
+        document.Undo();
+        TestAssert.Equal(label, document.Annotations[^1]);
+        document.Redo();
+        TestAssert.True(document.HasSameContent(withLabel));
     });
 
     internal static void UndoAndRedoRestoreRenderedStatesAndHandleEmptyHistory() => RunOnStaThread(() =>

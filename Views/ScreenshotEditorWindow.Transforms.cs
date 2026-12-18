@@ -107,7 +107,7 @@ public partial class ScreenshotEditorWindow
         }
 
         var changed = transform();
-        selectedAnnotationIndex = null;
+        ClearSelectedAnnotation();
         UpdateToolOptions();
         RefreshImage();
         ImageScrollViewer.ScrollToHome();

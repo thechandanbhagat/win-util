@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -12,10 +13,11 @@ using Clipboard = System.Windows.Clipboard;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
 using ComboBox = System.Windows.Controls.ComboBox;
-using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 using Border = System.Windows.Controls.Border;
 using Cursors = System.Windows.Input.Cursors;
 using Ellipse = System.Windows.Shapes.Ellipse;
+using ListBox = System.Windows.Controls.ListBox;
+using ListBoxItem = System.Windows.Controls.ListBoxItem;
 using Path = System.IO.Path;
 using Point = System.Windows.Point;
 using RadioButton = System.Windows.Controls.RadioButton;
@@ -23,8 +25,6 @@ using Rectangle = System.Windows.Shapes.Rectangle;
 using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using Shape = System.Windows.Shapes.Shape;
 using ScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility;
-using StackPanel = System.Windows.Controls.StackPanel;
-using TextBlock = System.Windows.Controls.TextBlock;
 using TextBoxBase = System.Windows.Controls.Primitives.TextBoxBase;
 
 namespace WinUtil.Views;
@@ -42,19 +42,19 @@ public partial class ScreenshotEditorWindow : Window
     private const double LastPixelOffset = 1;
     private const double TextEditorMaximumWidth = 360;
     private const double TextEditorMaximumHeight = 240;
-    private const double TextEditorPadding = 8;
-    private const double TextEditorInset = TextEditorPadding / 2;
-    private const double ColorSwatchSize = 12;
-    private const double ColorSwatchSpacing = 8;
+    private const double TextEditorInset = 4;
+    private const double ColorSwatchSize = 14;
+    private const double BlurPreviewScale = 8;
     private const double ReadableOnDarkThreshold = 0.55;
     private const double RedBrightnessWeight = 0.299;
     private const double GreenBrightnessWeight = 0.587;
     private const double BlueBrightnessWeight = 0.114;
-    private const string DefaultInstruction = "Drag on the screenshot to add an arrow.";
+    private const string DefaultInstruction = "Drag to draw an arrow. Click an annotation to adjust it.";
 
     private readonly ScreenshotDocument document;
     private ScreenshotAnnotationKind selectedTool = ScreenshotAnnotationKind.Arrow;
     private Point? dragStart;
+    private bool drawingDragStarted;
     private Point? textAnchor;
     private bool isInitializing = true;
     private bool isCopying;
@@ -83,6 +83,7 @@ public partial class ScreenshotEditorWindow : Window
         HistoryButton.IsEnabled = showHistory is not null;
         InitializeImageImport(openImageEditor, selectOpenPath, readClipboardImage);
         AnnotationTextBox.MaxLength = ScreenshotDocument.MaximumTextLength;
+        AnnotationTextBox.Margin = new Thickness(-TextViewCaretInset, 0, -TextViewCaretInset, 0);
         PopulateOptions();
         ImageSurface.Width = document.Width;
         ImageSurface.Height = document.Height;
@@ -92,12 +93,15 @@ public partial class ScreenshotEditorWindow : Window
         isInitializing = false;
         RefreshImage();
         SetStatus(DefaultInstruction);
+        DrawingToolButtons.Single(button => (string)button.Tag == Options.Tool.ToString()).IsChecked = true;
         Closed += (_, _) => isClosed = true;
         AnnotationTextBox.TextChanged += (_, _) => UpdateUnsavedTitle();
         ImageViewbox.SizeChanged += (_, _) => DrawSelection();
     }
 
     internal ScreenshotEditorOptions Options { get; private set; }
+
+    private RadioButton[] DrawingToolButtons => [ArrowTool, PenTool, LineTool, RectangleTool, EllipseTool, TextTool, BlurTool];
 
     private readonly Action? showHistory;
 
@@ -124,7 +128,9 @@ public partial class ScreenshotEditorWindow : Window
         ImageExported?.Invoke(RenderedImage);
     }
 
-    internal void CommitAnnotation(Point start, Point end)
+    internal void CommitAnnotation(Point start, Point end) => CommitAnnotation(start, end, []);
+
+    private void CommitAnnotation(Point start, Point end, ImmutableArray<Point> penPoints)
     {
         var first = selectedTool == ScreenshotAnnotationKind.Text
             ? new Point(Math.Clamp(start.X, 0, document.Width - LastPixelOffset), Math.Clamp(start.Y, 0, document.Height - LastPixelOffset))
@@ -138,7 +144,13 @@ public partial class ScreenshotEditorWindow : Window
             return;
         }
 
-        if (selectedTool != ScreenshotAnnotationKind.Text && (last - first).Length < MinimumDragDistance)
+        if (selectedTool == ScreenshotAnnotationKind.Pen && penPoints.IsEmpty)
+        {
+            penPoints = first == last ? [first] : [first, last];
+        }
+
+        if (selectedTool is not (ScreenshotAnnotationKind.Text or ScreenshotAnnotationKind.Pen) &&
+            (last - first).Length < MinimumDragDistance)
         {
             return;
         }
@@ -157,7 +169,13 @@ public partial class ScreenshotEditorWindow : Window
             Options.StrokeWidth,
             AnnotationTextBox.Text,
             Options.FontSize,
-            Options.BlurRadius) { LocalToSource = document.OutputToSource });
+            Options.BlurRadius)
+        {
+            LocalToSource = document.OutputToSource,
+            Points = penPoints,
+            LineStyle = selectedTool == ScreenshotAnnotationKind.Line ? Options.LineStyle : ScreenshotLineStyle.Solid,
+            TextWidth = selectedTool == ScreenshotAnnotationKind.Text ? textDraftWidth ?? InitialTextWidth(first) : null
+        });
         RefreshImage();
         SetStatus(selectedTool == ScreenshotAnnotationKind.Blur
             ? "Area blurred. Copy or save to export the edited image."
@@ -177,21 +195,19 @@ public partial class ScreenshotEditorWindow : Window
         var anchor = new Point(
             Math.Clamp(point.X, 0, document.Width - LastPixelOffset),
             Math.Clamp(point.Y, 0, document.Height - LastPixelOffset));
-        OpenTextEntry(anchor, string.Empty);
+        OpenTextEntry(anchor, string.Empty, InitialTextWidth(anchor));
     }
 
-    private void OpenTextEntry(Point anchor, string text)
+    private void OpenTextEntry(Point anchor, string text, double? width)
     {
         textAnchor = anchor;
+        textDraftWidth = width;
         AnnotationTextBox.Text = text;
-        AnnotationTextBox.Width = Math.Max(LastPixelOffset, Math.Min(TextEditorMaximumWidth, document.Width - anchor.X) - TextEditorPadding);
-        AnnotationTextBox.MaxHeight = Math.Max(LastPixelOffset, Math.Min(TextEditorMaximumHeight, document.Height - anchor.Y) - TextEditorPadding);
+        UpdateTextDraftLayout();
         UpdateTextEntryStyle();
-        Canvas.SetLeft(TextInputPanel, anchor.X - TextEditorInset);
-        Canvas.SetTop(TextInputPanel, anchor.Y - TextEditorInset);
         TextInputPanel.Visibility = Visibility.Visible;
         AnnotationTextBox.Focus();
-        SetStatus("Type here. Ctrl+Enter to place text; Esc to cancel.");
+        SetStatus("Drag the move handle to position text or the width handle to wrap it. Ctrl+Enter to place, Esc to cancel.");
     }
 
     internal void FinishTextEntry(bool commit)
@@ -204,30 +220,31 @@ public partial class ScreenshotEditorWindow : Window
         textAnchor = null;
         TextInputPanel.Visibility = Visibility.Collapsed;
 
-        if (commit)
+        if (editingAnnotationIndex is int index)
         {
-            if (editingAnnotationIndex is int index)
+            if (commit)
             {
                 if (string.IsNullOrWhiteSpace(AnnotationTextBox.Text))
                 {
                     document.Remove(index);
-                    selectedAnnotationIndex = null;
+                    ClearSelectedAnnotation();
                     UpdateToolOptions();
                 }
                 else
                 {
                     document.Replace(index, CreateTextAnnotation(anchor));
                 }
+            }
 
-                RefreshImage();
-            }
-            else if (!string.IsNullOrWhiteSpace(AnnotationTextBox.Text))
-            {
-                CommitAnnotation(anchor, anchor);
-            }
+            editingAnnotationIndex = null;
+            RefreshImage();
+        }
+        else if (commit && !string.IsNullOrWhiteSpace(AnnotationTextBox.Text))
+        {
+            CommitAnnotation(anchor, anchor);
         }
 
-        editingAnnotationIndex = null;
+        textDraftWidth = null;
         AnnotationTextBox.Text = string.Empty;
         UpdateUnsavedTitle();
     }
@@ -256,47 +273,76 @@ public partial class ScreenshotEditorWindow : Window
             ("Black", "#FF111827")
         })
         {
-            ColorComboBox.Items.Add(CreateColorOption(name, color));
+            ColorPicker.Items.Add(CreateColorOption(name, color));
         }
 
-        if (!ColorComboBox.Items.Cast<ComboBoxItem>().Any(item => Equals(item.Tag, Options.Color)))
+        SelectColorOption(Options.Color);
+
+        PopulateNumericOptions(StrokePicker, [2, 4, 6, 8, 12, 24, 48, 100], Options.StrokeWidth);
+        PopulateNumericOptions(FontSizePicker, [8, 16, 24, 32, 48, 64, 100, 200], Options.FontSize);
+        PopulateNumericOptions(BlurPicker, [4, 8, 12, 20, 32, 48, 64], Options.BlurRadius);
+
+        foreach (var style in Enum.GetValues<ScreenshotLineStyle>())
         {
-            ColorComboBox.Items.Add(CreateColorOption("Custom", Options.Color));
+            var label = $"{style} line";
+            var item = new ListBoxItem { Content = style.ToString(), Tag = style, ToolTip = label };
+            System.Windows.Automation.AutomationProperties.SetName(item, label);
+            LineStylePicker.Items.Add(item);
         }
 
-        ColorComboBox.SelectedValue = Options.Color;
-        PopulateNumericOptions(StrokeComboBox, new double[] { 2, 4, 6, 8, 12, 24, 48, 100 }, Options.StrokeWidth);
-        PopulateNumericOptions(FontSizeComboBox, new double[] { 8, 16, 24, 32, 48, 64, 100, 200 }, Options.FontSize);
-        PopulateNumericOptions(BlurComboBox, new double[] { 4, 8, 12, 20, 32, 48, 64 }, Options.BlurRadius);
+        LineStylePicker.SelectedValue = Options.LineStyle;
     }
 
-    private static ComboBoxItem CreateColorOption(string name, string color)
+    private void SelectColorOption(string color)
     {
-        var content = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
-        content.Children.Add(new Border
+        if (!ColorPicker.Items.Cast<ListBoxItem>().Any(item => Equals(item.Tag, color)))
+        {
+            ColorPicker.Items.Add(CreateColorOption("Custom", color));
+        }
+
+        ColorPicker.SelectedValue = color;
+    }
+
+    private static ListBoxItem CreateColorOption(string name, string color)
+    {
+        var swatch = new Border
         {
             Width = ColorSwatchSize,
             Height = ColorSwatchSize,
             Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)),
             BorderBrush = Brushes.Gray,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(2),
-            Margin = new Thickness(0, 0, ColorSwatchSpacing, 0)
-        });
-        content.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
-        var item = new ComboBoxItem { Content = content, Tag = color };
-        System.Windows.Automation.AutomationProperties.SetName(item, name);
+            CornerRadius = new CornerRadius(2)
+        };
+        var label = name == "Custom" ? $"Custom colour {color}" : name;
+        var item = new ListBoxItem { Content = swatch, Tag = color, ToolTip = label };
+        System.Windows.Automation.AutomationProperties.SetName(item, label);
         return item;
     }
 
-    private static void PopulateNumericOptions(ComboBox comboBox, IEnumerable<double> values, double selected)
+    private ListBoxItem CreateNumericOption(ListBox picker, double value)
+    {
+        var pixels = $"{value:0.##}";
+        var label = $"{System.Windows.Automation.AutomationProperties.GetName(picker)}: {pixels}";
+        var item = new ListBoxItem { Content = pixels, Tag = value, ToolTip = label };
+        if (picker == BlurPicker)
+        {
+            item.Content = new { Label = pixels, SampleRadius = value / BlurPreviewScale };
+            item.ContentTemplate = (DataTemplate)FindResource("BlurStrengthPreview");
+        }
+
+        System.Windows.Automation.AutomationProperties.SetName(item, label);
+        return item;
+    }
+
+    private void PopulateNumericOptions(ListBox picker, IEnumerable<double> values, double selected)
     {
         foreach (var value in values.Append(selected).Distinct().Order())
         {
-            comboBox.Items.Add(new ComboBoxItem { Content = $"{value:0.##} px", Tag = value });
+            picker.Items.Add(CreateNumericOption(picker, value));
         }
 
-        comboBox.SelectedValue = selected;
+        picker.SelectedValue = selected;
     }
 
     private void HandleOptionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -306,13 +352,22 @@ public partial class ScreenshotEditorWindow : Window
             return;
         }
 
-        Options = new ScreenshotEditorOptions
+        if (ColorPicker.SelectedValue is not string color || StrokePicker.SelectedValue is not double strokeWidth ||
+            LineStylePicker.SelectedValue is not ScreenshotLineStyle lineStyle ||
+            FontSizePicker.SelectedValue is not double fontSize || BlurPicker.SelectedValue is not double blurRadius)
         {
-            Color = (string)ColorComboBox.SelectedValue,
-            StrokeWidth = (double)StrokeComboBox.SelectedValue,
-            FontSize = (double)FontSizeComboBox.SelectedValue,
-            BlurRadius = (double)BlurComboBox.SelectedValue
-        }.Normalize();
+            SetEditorOptions(Options);
+            return;
+        }
+
+        Options = (Options with
+        {
+            Color = color,
+            StrokeWidth = strokeWidth,
+            LineStyle = lineStyle,
+            FontSize = fontSize,
+            BlurRadius = blurRadius
+        }).Normalize();
         UpdateTextEntryStyle();
         ApplySelectedOptions();
     }
@@ -329,7 +384,7 @@ public partial class ScreenshotEditorWindow : Window
         CancelCropSelection();
         isCropping = toolName == "Crop";
         isSelecting = toolName == "Select";
-        selectedAnnotationIndex = null;
+        ClearSelectedAnnotation();
 
         if (isCropping)
         {
@@ -345,21 +400,24 @@ public partial class ScreenshotEditorWindow : Window
             UpdateToolOptions();
             DrawSelection();
             AnnotationCanvas.Cursor = Cursors.Arrow;
-            SetStatus("Select an annotation to move, resize or delete it. Double-click text to edit.");
+            SetStatus("Select an annotation to move, resize or delete it. Arrow keys nudge, Ctrl+D duplicates. Double-click text to edit.");
             AnnotationCanvas.Focus();
             return;
         }
 
         selectedTool = Enum.Parse<ScreenshotAnnotationKind>(toolName);
+        Options = Options with { Tool = selectedTool };
         UpdateToolOptions();
         DrawSelection();
         AnnotationCanvas.Cursor = selectedTool == ScreenshotAnnotationKind.Text ? Cursors.IBeam : Cursors.Cross;
         SetStatus(selectedTool switch
         {
+            ScreenshotAnnotationKind.Pen => "Drag to draw a smooth freehand stroke.",
+            ScreenshotAnnotationKind.Line => "Choose a line style, then drag between two points. Hold Shift for 45° steps.",
             ScreenshotAnnotationKind.Text => "Click the screenshot to type text. Ctrl+Enter to place it.",
             ScreenshotAnnotationKind.Blur => "Drag over the area to blur. The change is applied to copied and saved images.",
-            ScreenshotAnnotationKind.Rectangle => "Drag on the screenshot to add a rectangle.",
-            ScreenshotAnnotationKind.Ellipse => "Drag on the screenshot to add an ellipse.",
+            ScreenshotAnnotationKind.Rectangle => "Drag on the screenshot to add a rectangle. Hold Shift for a square.",
+            ScreenshotAnnotationKind.Ellipse => "Drag on the screenshot to add an ellipse. Hold Shift for a circle.",
             _ => DefaultInstruction
         });
 
@@ -369,36 +427,77 @@ public partial class ScreenshotEditorWindow : Window
     private void HandleCanvasMouseDown(object sender, MouseButtonEventArgs e)
     {
         AnnotationCanvas.Focus();
-
-        if (isCropping)
+        if (BeginCanvasGesture(e.GetPosition(AnnotationCanvas), e.ClickCount))
         {
-            BeginCropSelection(e.GetPosition(AnnotationCanvas));
-            AnnotationCanvas.CaptureMouse();
-        }
-        else if (isSelecting)
-        {
-            if (e.ClickCount == 2)
-            {
-                SelectAnnotationAt(e.GetPosition(AnnotationCanvas));
-                BeginSelectedTextEdit();
-            }
-            else if (BeginSelectionDrag(e.GetPosition(AnnotationCanvas)))
-            {
-                AnnotationCanvas.CaptureMouse();
-            }
-        }
-        else if (selectedTool == ScreenshotAnnotationKind.Text)
-        {
-            BeginTextEntry(e.GetPosition(AnnotationCanvas));
-        }
-        else
-        {
-            dragStart = ClampPoint(e.GetPosition(AnnotationCanvas));
             AnnotationCanvas.CaptureMouse();
         }
 
         e.Handled = true;
     }
+
+    internal bool BeginCanvasGesture(Point point, int clickCount = 1)
+    {
+        ValidateSelectionPoint(point);
+        FinishTextEntry(commit: true);
+        if (isCropping)
+        {
+            BeginCropSelection(point);
+            return true;
+        }
+
+        if (isSelecting)
+        {
+            if (clickCount == 2)
+            {
+                SelectAnnotationAt(point);
+                BeginSelectedTextEdit();
+                return false;
+            }
+
+            return BeginSelectionDrag(point);
+        }
+
+        if (selectedTool == ScreenshotAnnotationKind.Text)
+        {
+            BeginTextEntry(point);
+            return false;
+        }
+
+        if (SelectedAnnotation is { } selected)
+        {
+            if (HitTestSelectionHandle(point) is { } handle)
+            {
+                return StartSelectionDrag(point, handle);
+            }
+
+            if (FindAnnotationAt(point) == selectedAnnotationIndex)
+            {
+                if (clickCount == 2 && selected.Kind == ScreenshotAnnotationKind.Text)
+                {
+                    BeginSelectedTextEdit();
+                    return false;
+                }
+
+                return StartSelectionDrag(point, ScreenshotResizeHandle.Move);
+            }
+        }
+
+        dragStart = ClampPoint(point);
+        drawingDragStarted = false;
+        if (selectedTool == ScreenshotAnnotationKind.Pen)
+        {
+            penSamples.Clear();
+            penSamples.Add(dragStart.Value);
+            penSampleSpacing = MinimumPenSampleSpacing / ViewScale;
+            drawingDragStarted = FindAnnotationAt(dragStart.Value) is null;
+            if (drawingDragStarted) { DrawPreview(dragStart.Value, dragStart.Value); }
+        }
+        return true;
+    }
+
+    private bool IsDrawingDrag(Point start, Point end) =>
+        Math.Abs(end.X - start.X) * ViewScale >= SystemParameters.MinimumHorizontalDragDistance ||
+        Math.Abs(end.Y - start.Y) * ViewScale >= SystemParameters.MinimumVerticalDragDistance;
 
     private void HandleTextEntryKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
@@ -422,7 +521,7 @@ public partial class ScreenshotEditorWindow : Window
 
     private void HandleWorkspaceMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (textAnchor is null || TextInputPanel.IsMouseOver)
+        if (textAnchor is null || TextInputPanel.IsMouseOver || TextGripBar.IsMouseOver)
         {
             return;
         }
@@ -477,7 +576,7 @@ public partial class ScreenshotEditorWindow : Window
             return;
         }
 
-        if (dragStart is not Point start)
+        if (dragStart is null)
         {
             return;
         }
@@ -488,22 +587,47 @@ public partial class ScreenshotEditorWindow : Window
             return;
         }
 
-        DrawPreview(start, ClampPoint(e.GetPosition(AnnotationCanvas)));
+        PreviewCanvasGesture(e.GetPosition(AnnotationCanvas), IsConstrainKeyDown);
+    }
+
+    private static bool IsConstrainKeyDown => Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+
+    private Point ConstrainedDragEnd(Point start, Point point, bool constrain) => constrain
+        ? ClampPoint(ScreenshotAnnotationGeometry.ConstrainDragEnd(selectedTool, start, ClampPoint(point)))
+        : ClampPoint(point);
+
+    internal void PreviewCanvasGesture(Point point, bool constrain = false)
+    {
+        ValidateSelectionPoint(point);
+        if (dragStart is not Point start) { return; }
+
+        point = ConstrainedDragEnd(start, point, constrain);
+        drawingDragStarted |= IsDrawingDrag(start, point);
+        if (selectedTool == ScreenshotAnnotationKind.Pen && !RecordPenSample(point)) { return; }
+        if (drawingDragStarted)
+        {
+            DrawPreview(start, point);
+        }
     }
 
     private void HandleCanvasMouseUp(object sender, MouseButtonEventArgs e)
     {
+        CompleteCanvasGesture(e.GetPosition(AnnotationCanvas), IsConstrainKeyDown);
+        e.Handled = true;
+    }
+
+    internal void CompleteCanvasGesture(Point point, bool constrain = false)
+    {
+        ValidateSelectionPoint(point);
         if (cropDragStart is not null)
         {
-            CompleteCropSelection(e.GetPosition(AnnotationCanvas));
-            e.Handled = true;
+            CompleteCropSelection(point);
             return;
         }
 
         if (selectionDragStart is not null)
         {
-            CompleteSelectionDrag(e.GetPosition(AnnotationCanvas));
-            e.Handled = true;
+            CompleteSelectionDrag(point);
             return;
         }
 
@@ -512,10 +636,29 @@ public partial class ScreenshotEditorWindow : Window
             return;
         }
 
-        var end = ClampPoint(e.GetPosition(AnnotationCanvas));
+        var end = ConstrainedDragEnd(start, point, constrain);
+        var isDrag = drawingDragStarted || IsDrawingDrag(start, end);
+        ImmutableArray<Point> penPoints = [];
+        if (isDrag && selectedTool == ScreenshotAnnotationKind.Pen)
+        {
+            RecordPenSample(end, includeEndpoint: true);
+            penPoints = penSamples.ToImmutable();
+        }
         CancelDrag();
-        CommitAnnotation(start, end);
-        e.Handled = true;
+        if (!isDrag)
+        {
+            SelectAnnotation(FindAnnotationAt(start));
+            SetStatus(SelectedAnnotation is null ? "Drag to draw. Click an annotation to adjust it." :
+                "Drag the selection to move it, or drag elsewhere to draw.");
+            return;
+        }
+
+        if (SelectedAnnotation is not null)
+        {
+            SelectAnnotation(null);
+        }
+
+        CommitAnnotation(start, end, penPoints);
     }
 
     private void HandleLostMouseCapture(object sender, System.Windows.Input.MouseEventArgs e)
@@ -536,6 +679,8 @@ public partial class ScreenshotEditorWindow : Window
         selectionDragOriginal = null;
         selectionDragPreview = null;
         dragStart = null;
+        penSamples.Clear();
+        drawingDragStarted = false;
         AnnotationCanvas.Children.Clear();
 
         if (hadSelectionPreview)
@@ -554,7 +699,12 @@ public partial class ScreenshotEditorWindow : Window
     private void DrawPreview(Point start, Point end)
     {
         AnnotationCanvas.Children.Clear();
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Options.Color));
+        if (selectedTool is ScreenshotAnnotationKind.Pen or ScreenshotAnnotationKind.Line)
+        {
+            DrawStrokePreview(start, end);
+            return;
+        }
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(DrawingOptions.Color));
         Shape preview;
 
         if (selectedTool == ScreenshotAnnotationKind.Arrow)
@@ -566,7 +716,7 @@ public partial class ScreenshotEditorWindow : Window
                 return;
             }
 
-            var headLength = Math.Min(Math.Max(Options.StrokeWidth * ArrowHeadStrokeMultiplier, MinimumArrowHeadLength), direction.Length * ArrowHeadLengthRatio);
+            var headLength = Math.Min(Math.Max(DrawingOptions.StrokeWidth * ArrowHeadStrokeMultiplier, MinimumArrowHeadLength), direction.Length * ArrowHeadLengthRatio);
             direction.Normalize();
             var headBase = end - direction * headLength;
             var perpendicular = new Vector(-direction.Y, direction.X) * headLength * ArrowHeadWidthRatio;
@@ -600,7 +750,7 @@ public partial class ScreenshotEditorWindow : Window
         }
 
         preview.Stroke = brush;
-        preview.StrokeThickness = Options.StrokeWidth;
+        preview.StrokeThickness = DrawingOptions.StrokeWidth;
         preview.Opacity = PreviewOpacity;
         preview.IsHitTestVisible = false;
         AnnotationCanvas.Children.Add(preview);
@@ -630,7 +780,7 @@ public partial class ScreenshotEditorWindow : Window
         CancelDrag();
         CancelCropSelection();
         document.Undo();
-        selectedAnnotationIndex = null;
+        ClearSelectedAnnotation();
         UpdateToolOptions();
         RefreshImage();
         SetStatus("Change undone.");
@@ -642,7 +792,7 @@ public partial class ScreenshotEditorWindow : Window
         CancelDrag();
         CancelCropSelection();
         document.Redo();
-        selectedAnnotationIndex = null;
+        ClearSelectedAnnotation();
         UpdateToolOptions();
         RefreshImage();
         SetStatus("Change restored.");
@@ -650,7 +800,9 @@ public partial class ScreenshotEditorWindow : Window
 
     private async void HandleCopy(object sender, RoutedEventArgs e) => await CopyImageAsync();
 
-    internal async Task CopyImageAsync()
+    private async void HandleCopyAndClose(object sender, RoutedEventArgs e) => await CopyImageAsync(closeAfterCopy: true);
+
+    internal async Task CopyImageAsync(bool closeAfterCopy = false)
     {
         if (isCopying)
         {
@@ -661,11 +813,13 @@ public partial class ScreenshotEditorWindow : Window
         CancelDrag();
         isCopying = true;
         CopyButton.IsEnabled = false;
+        CopyAndCloseButton.IsEnabled = false;
 
         try
         {
             var image = RenderedImage;
             var snapshot = document.State;
+            var initialCrop = cropSelection;
 
             for (var attempt = 0; attempt < ClipboardAttempts; attempt++)
             {
@@ -677,25 +831,44 @@ public partial class ScreenshotEditorWindow : Window
                 try
                 {
                     copyImage(image);
-                    MarkExported(snapshot);
-                    ImageExported?.Invoke(image);
-                    SetStatus("Edited image copied to the clipboard.");
-                    return;
                 }
-                catch (ExternalException) when (attempt < ClipboardAttempts - 1)
+                catch (ExternalException exception)
                 {
+                    if (attempt == ClipboardAttempts - 1)
+                    {
+                        SetStatus($"Could not copy the image. Try again after closing other clipboard tools. {exception.Message}", isError: true);
+                        return;
+                    }
+
                     await Task.Delay(ClipboardRetryDelayMilliseconds);
+                    continue;
                 }
+
+                MarkExported(snapshot);
+                ImageExported?.Invoke(image);
+                SetStatus("Edited image copied to the clipboard.");
+
+                if (closeAfterCopy && !isClosed)
+                {
+                    if (document.HasSameContent(snapshot) && !HasPendingTextChanges
+                        && dragStart is null && selectionDragStart is null && cropDragStart is null && cropSelection == initialCrop)
+                    {
+                        Close();
+                    }
+                    else
+                    {
+                        SetStatus("Image copied. The editor stayed open because you have newer edits.");
+                    }
+                }
+
+                return;
             }
-        }
-        catch (ExternalException exception)
-        {
-            SetStatus($"Could not copy the image. Try again after closing other clipboard tools. {exception.Message}", isError: true);
         }
         finally
         {
             isCopying = false;
             CopyButton.IsEnabled = true;
+            CopyAndCloseButton.IsEnabled = true;
         }
     }
 
@@ -739,18 +912,31 @@ public partial class ScreenshotEditorWindow : Window
             return;
         }
 
+        if (AnnotationCanvas.IsKeyboardFocused && HandleSelectionKey(e.Key, Keyboard.Modifiers))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.None && Keyboard.FocusedElement is not TextBoxBase and not ComboBox)
         {
-            if (isSelecting && e.Key == Key.Delete)
+            if (SelectedAnnotation is not null && e.Key == Key.Delete)
             {
                 DeleteSelectedAnnotation();
                 e.Handled = true;
                 return;
             }
 
-            if (isSelecting && e.Key == Key.Enter)
+            if (SelectedAnnotation?.Kind == ScreenshotAnnotationKind.Text && e.Key == Key.Enter)
             {
                 BeginSelectedTextEdit();
+                e.Handled = true;
+                return;
+            }
+
+            if (SelectedAnnotation is not null && e.Key == Key.Escape)
+            {
+                SelectAnnotation(null);
                 e.Handled = true;
                 return;
             }
@@ -759,6 +945,8 @@ public partial class ScreenshotEditorWindow : Window
             {
                 Key.V => SelectTool,
                 Key.A => ArrowTool,
+                Key.P => PenTool,
+                Key.L => LineTool,
                 Key.R => RectangleTool,
                 Key.E => EllipseTool,
                 Key.T => TextTool,
@@ -776,6 +964,19 @@ public partial class ScreenshotEditorWindow : Window
             return;
         }
 
+        if (e.Key == Key.C && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            await CopyImageAsync(closeAfterCopy: true);
+            return;
+        }
+
+        if (Keyboard.FocusedElement is not TextBoxBase && HandleRedoKey(e.Key, Keyboard.Modifiers))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (Keyboard.Modifiers != ModifierKeys.Control || Keyboard.FocusedElement is TextBoxBase && e.Key != Key.S)
         {
             return;
@@ -785,9 +986,6 @@ public partial class ScreenshotEditorWindow : Window
         {
             case Key.Z when document.CanUndo:
                 HandleUndo(this, e);
-                break;
-            case Key.Y when document.CanRedo:
-                HandleRedo(this, e);
                 break;
             case Key.C:
                 e.Handled = true;
@@ -801,6 +999,20 @@ public partial class ScreenshotEditorWindow : Window
         }
 
         e.Handled = true;
+    }
+
+    internal bool HandleRedoKey(Key key, ModifierKeys modifiers)
+    {
+        var isRedoShortcut = key == Key.Y && modifiers == ModifierKeys.Control
+            || key == Key.Z && modifiers == (ModifierKeys.Control | ModifierKeys.Shift);
+
+        if (!isRedoShortcut || !document.CanRedo)
+        {
+            return false;
+        }
+
+        HandleRedo(this, new RoutedEventArgs());
+        return true;
     }
 
     internal bool HandleImageImportKey(Key key, ModifierKeys modifiers)

@@ -1,11 +1,8 @@
 using System.Collections.Immutable;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinUtil.Models;
-using FlowDirection = System.Windows.FlowDirection;
-using Pen = System.Windows.Media.Pen;
 using Point = System.Windows.Point;
 
 namespace WinUtil.Services;
@@ -19,6 +16,8 @@ internal sealed class ScreenshotDocument
     internal const double MinimumBlurRadius = 1;
     internal const double MaximumBlurRadius = 64;
     internal const int MaximumTextLength = 4096;
+    internal const int MaximumPenPoints = 16_384;
+    internal const double MinimumTextWidth = 1;
     internal const int MaximumSourceDimension = 32768;
     internal const long MaximumPixelCount = 64_000_000;
 
@@ -77,8 +76,13 @@ internal sealed class ScreenshotDocument
     {
         ArgumentNullException.ThrowIfNull(other);
         return state.SourceRegion == other.SourceRegion && state.QuarterTurns == other.QuarterTurns &&
-            Width == other.Width && Height == other.Height && Annotations.SequenceEqual(other.Annotations);
+            Width == other.Width && Height == other.Height && Annotations.Length == other.Annotations.Length &&
+            Annotations.Zip(other.Annotations).All(pair => SameAnnotationContent(pair.First, pair.Second));
     }
+
+    private static bool SameAnnotationContent(ScreenshotAnnotation left, ScreenshotAnnotation right) =>
+        left == right || (left.Kind == ScreenshotAnnotationKind.Pen && left with { Points = right.Points } == right
+            && left.Points.SequenceEqual(right.Points));
 
     internal Matrix GetAnnotationToOutput(ScreenshotAnnotation annotation)
     {
@@ -156,7 +160,7 @@ internal sealed class ScreenshotDocument
         ArgumentNullException.ThrowIfNull(annotation);
         var normalizedAnnotation = Normalize(annotation);
 
-        if (Annotations[index] == normalizedAnnotation)
+        if (SameAnnotationContent(Annotations[index], normalizedAnnotation))
         {
             return;
         }
@@ -203,6 +207,12 @@ internal sealed class ScreenshotDocument
     }
 
     internal BitmapSource Render() => Render(Annotations);
+
+    internal BitmapSource RenderWithout(int index)
+    {
+        ValidateIndex(index);
+        return Render(Annotations.RemoveAt(index));
+    }
 
     internal BitmapSource RenderReplacing(int index, ScreenshotAnnotation annotation)
     {
@@ -253,7 +263,8 @@ internal sealed class ScreenshotDocument
 
     private ScreenshotAnnotation Normalize(ScreenshotAnnotation annotation)
     {
-        if (!Enum.IsDefined(annotation.Kind) || !IsFinite(annotation.Start) || !IsFinite(annotation.End))
+        if (!Enum.IsDefined(annotation.Kind) || !Enum.IsDefined(annotation.LineStyle) ||
+            !IsFinite(annotation.Start) || !IsFinite(annotation.End))
         {
             throw new ArgumentException("The annotation must use a supported tool and finite coordinates.", nameof(annotation));
         }
@@ -270,8 +281,19 @@ internal sealed class ScreenshotDocument
             throw new ArgumentException("The annotation text exceeds the supported length.", nameof(annotation));
         }
 
+        if (annotation.TextWidth is double width &&
+            (annotation.Kind != ScreenshotAnnotationKind.Text || !IsInRange(width, MinimumTextWidth, MaximumSourceDimension)))
+        {
+            throw new ArgumentException("A text box width must be within the supported image dimensions.", nameof(annotation));
+        }
+
         var localBounds = GetAnnotationLocalBounds(annotation);
         _ = GetAnnotationToOutput(annotation);
+        if (annotation.Kind == ScreenshotAnnotationKind.Pen) { return NormalizePen(annotation, localBounds); }
+        if (!annotation.Points.IsDefaultOrEmpty)
+        {
+            throw new ArgumentException("Only pen strokes can contain sampled points.", nameof(annotation));
+        }
         var start = Clip(annotation.Start, localBounds);
         var end = Clip(annotation.End, localBounds);
 
@@ -282,11 +304,11 @@ internal sealed class ScreenshotDocument
                 throw new ArgumentException("Text must contain visible characters and start inside the screenshot.", nameof(annotation));
             }
         }
-        else if (annotation.Kind == ScreenshotAnnotationKind.Arrow)
+        else if (annotation.Kind is ScreenshotAnnotationKind.Arrow or ScreenshotAnnotationKind.Line)
         {
             if (start == end)
             {
-                throw new ArgumentException("An arrow must have distinct endpoints inside the screenshot.", nameof(annotation));
+                throw new ArgumentException("Lines and arrows must have distinct endpoints inside the screenshot.", nameof(annotation));
             }
         }
         else if (start.X == end.X || start.Y == end.Y)
@@ -297,6 +319,36 @@ internal sealed class ScreenshotDocument
         var normalized = annotation with { Start = start, End = end };
         if (annotation.Kind == ScreenshotAnnotationKind.Blur) { _ = GetBlurPixelBounds(normalized); }
         return normalized;
+    }
+
+    private static ScreenshotAnnotation NormalizePen(ScreenshotAnnotation annotation, Rect limits)
+    {
+        var points = annotation.Points;
+        if (points.IsDefaultOrEmpty || points.Length > MaximumPenPoints)
+        {
+            throw new ArgumentException($"A pen stroke must contain 1 to {MaximumPenPoints} sampled points.", nameof(annotation));
+        }
+
+        ImmutableArray<Point>.Builder? clippedPoints = null;
+        Point? previous = null;
+        for (var i = 0; i < points.Length; i++)
+        {
+            var point = points[i];
+            if (!IsFinite(point))
+            {
+                throw new ArgumentException("Pen stroke coordinates must be finite.", nameof(annotation));
+            }
+            var clipped = Clip(point, limits);
+            if (clippedPoints is null && (clipped != point || clipped == previous))
+            {
+                clippedPoints = ImmutableArray.CreateBuilder<Point>(points.Length);
+                clippedPoints.AddRange(points.AsSpan(0, i));
+            }
+            if (clipped != previous) { clippedPoints?.Add(clipped); }
+            previous = clipped;
+        }
+        var normalized = clippedPoints?.ToImmutable() ?? points;
+        return annotation with { Points = normalized, Start = normalized[0], End = normalized[^1] };
     }
 
     private static Point Clip(Point point, Rect bounds) => new(Math.Clamp(point.X, bounds.Left, bounds.Right), Math.Clamp(point.Y, bounds.Top, bounds.Bottom));
@@ -427,19 +479,16 @@ internal sealed class ScreenshotDocument
 
     private static void DrawAnnotation(DrawingContext drawing, ScreenshotAnnotation annotation)
     {
-        var brush = new SolidColorBrush(annotation.Color);
-        brush.Freeze();
-        var pen = new Pen(brush, annotation.StrokeWidth)
-        {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round,
-            LineJoin = PenLineJoin.Round
-        };
-        pen.Freeze();
+        var pen = ScreenshotStrokeGeometry.CreatePen(annotation);
+        var brush = pen.Brush;
         var bounds = new Rect(annotation.Start, annotation.End);
 
         switch (annotation.Kind)
         {
+            case ScreenshotAnnotationKind.Pen:
+            case ScreenshotAnnotationKind.Line:
+                drawing.DrawGeometry(null, pen, ScreenshotStrokeGeometry.CreateGeometry(annotation));
+                break;
             case ScreenshotAnnotationKind.Arrow:
                 var direction = annotation.End - annotation.Start;
                 var headLength = Math.Min(Math.Max(annotation.StrokeWidth * ArrowHeadStrokeMultiplier, MinimumArrowHeadLength), direction.Length * ArrowHeadLengthRatio);
@@ -465,8 +514,17 @@ internal sealed class ScreenshotDocument
                 drawing.DrawEllipse(null, pen, new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2), bounds.Width / 2, bounds.Height / 2);
                 break;
             case ScreenshotAnnotationKind.Text:
-                var text = new FormattedText(annotation.Text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), annotation.FontSize, brush, 1);
-                drawing.DrawText(text, annotation.Start);
+                var layout = ScreenshotAnnotationGeometry.CreateTextLayout(annotation, brush);
+                if (annotation.TextWidth is double width)
+                {
+                    drawing.PushClip(new RectangleGeometry(new Rect(annotation.Start, new System.Windows.Size(width, layout.Height))));
+                    drawing.DrawText(layout, annotation.Start);
+                    drawing.Pop();
+                }
+                else
+                {
+                    drawing.DrawText(layout, annotation.Start);
+                }
                 break;
             default:
                 throw new InvalidOperationException("Only drawing annotations can be rendered as vectors.");

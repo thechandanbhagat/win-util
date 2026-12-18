@@ -15,13 +15,15 @@ public partial class ScreenshotHistoryWindow : Window
 {
     private readonly ScreenshotHistoryStore store;
     private readonly Action<BitmapSource> openEditor;
+    private readonly Action<BitmapSource> copyImage;
 
-    internal ScreenshotHistoryWindow(ScreenshotHistoryStore store, Action<BitmapSource> openEditor)
+    internal ScreenshotHistoryWindow(ScreenshotHistoryStore store, Action<BitmapSource> openEditor, Action<BitmapSource>? copyImage = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(openEditor);
         this.store = store;
         this.openEditor = openEditor;
+        this.copyImage = copyImage ?? System.Windows.Clipboard.SetImage;
         InitializeComponent();
         RefreshHistory();
     }
@@ -37,7 +39,7 @@ public partial class ScreenshotHistoryWindow : Window
             CountText.Text = entries.Count == 1 ? "1 saved image · Newest first" : $"{entries.Count:N0} saved images · Newest first";
             EmptyText.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             HistoryList.SelectedItem = entries.FirstOrDefault(entry => entry.FileName == selectedName) ?? entries.FirstOrDefault();
-            if (entries.Count == 0) { PreviewImage.Source = null; OpenEditorButton.IsEnabled = false; }
+            if (entries.Count == 0) { PreviewImage.Source = null; ImageActionsPanel.IsEnabled = false; }
         }
         catch (Exception exception) when (IsHistoryFailure(exception))
         {
@@ -64,12 +66,12 @@ public partial class ScreenshotHistoryWindow : Window
     private void HandleSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         PreviewImage.Source = null;
-        OpenEditorButton.IsEnabled = false;
+        ImageActionsPanel.IsEnabled = false;
         if (HistoryList.SelectedItem is not ScreenshotHistoryEntry entry) { return; }
         try
         {
             PreviewImage.Source = store.LoadPreview(entry);
-            OpenEditorButton.IsEnabled = true;
+            ImageActionsPanel.IsEnabled = true;
             SetStatus(entry.CreatedText);
         }
         catch (Exception exception) when (IsHistoryFailure(exception))
@@ -81,6 +83,32 @@ public partial class ScreenshotHistoryWindow : Window
     private void HandleRefresh(object sender, RoutedEventArgs e) => RefreshHistory();
 
     private void HandleOpenEditor(object sender, RoutedEventArgs e) => OpenSelectedImage();
+
+    private void HandleCopyImage(object sender, RoutedEventArgs e) => CopySelectedImage();
+
+    private void CopySelectedImage()
+    {
+        if (PreviewImage.Source is null || HistoryList.SelectedItem is not ScreenshotHistoryEntry entry) { return; }
+
+        try
+        {
+            copyImage(store.Load(entry));
+            SetStatus("Image copied to the clipboard.");
+        }
+        catch (Exception exception) when (IsHistoryFailure(exception))
+        {
+            SetStatus($"Could not copy this history image. {exception.Message}", isError: true);
+        }
+    }
+
+    private void HandleWindowKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control && CopyImageButton.IsEnabled)
+        {
+            e.Handled = true;
+            CopySelectedImage();
+        }
+    }
 
     private void HandleDoubleClick(object sender, MouseEventArgs e)
     {

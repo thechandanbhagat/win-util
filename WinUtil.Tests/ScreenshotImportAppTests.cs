@@ -53,6 +53,7 @@ internal static partial class ScreenshotEditorWindowTests
         public AudioOperationResult SetDefaultOutput(string deviceId) => new("Unavailable");
         public AudioOperationResult SetDefaultInput(string deviceId) => new("Unavailable");
         public AudioOperationResult SetOutputVolume(double percentage) => new("Unavailable");
+        public AudioOperationResult SetOutputMute(bool muted) => new("Unavailable");
         public AudioOperationResult SetMicrophoneMute(bool muted) => new("Unavailable");
     }
 }

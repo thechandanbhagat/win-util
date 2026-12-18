@@ -20,7 +20,7 @@ public partial class ScreenshotEditorWindow
 
     private void InitializeImageImport(Action<BitmapSource>? openEditor, Func<string?>? selectPath, Func<BitmapSource?>? readImage)
     {
-        openImageEditor = openEditor ?? (image => new ScreenshotEditorWindow(image, Options).Show());
+        openImageEditor = openEditor ?? (image => new ScreenshotEditorWindow(image, DrawingOptions).Show());
         selectOpenPath = selectPath ?? SelectOpenImagePath;
         readClipboardImage = readImage ?? Clipboard.GetImage;
     }

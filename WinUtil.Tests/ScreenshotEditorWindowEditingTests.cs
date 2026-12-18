@@ -377,7 +377,7 @@ internal static partial class ScreenshotEditorWindowTests
             window.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             TestAssert.Equal("Original", TestAssert.Single(window.Annotations).Text);
             window.SelectAnnotationAt(new Point(12, 12));
-            window.FontSizeComboBox.SelectedValue = 48d;
+            window.FontSizePicker.SelectedValue = 48d;
             TestAssert.Equal(48d, TestAssert.Single(window.Annotations).FontSize);
             window.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             TestAssert.Equal(24d, TestAssert.Single(window.Annotations).FontSize);
