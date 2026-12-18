@@ -12,5 +12,7 @@ internal interface IAudioDeviceProvider
 
     AudioOperationResult SetOutputVolume(double percentage);
 
+    AudioOperationResult SetOutputMute(bool muted);
+
     AudioOperationResult SetMicrophoneMute(bool muted);
 }

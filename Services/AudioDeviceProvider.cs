@@ -28,6 +28,7 @@ internal sealed class AudioDeviceProvider : IAudioDeviceProvider
         var output = ReadDefault(AudioDataFlow.Output, outputDevices, errors);
         var input = ReadDefault(AudioDataFlow.Input, inputDevices, errors);
         double? volume = null;
+        bool? outputMuted = null;
         bool? muted = null;
         if (output is not null)
         {
@@ -40,6 +41,12 @@ internal sealed class AudioDeviceProvider : IAudioDeviceProvider
             catch (Exception exception) when (IsAudioFailure(exception))
             {
                 errors.Add($"Could not read output volume. {exception.Message}");
+            }
+
+            try { outputMuted = native.GetMute(output.Id); }
+            catch (Exception exception) when (IsAudioFailure(exception))
+            {
+                errors.Add($"Could not read output mute. {exception.Message}");
             }
         }
         if (input is not null)
@@ -57,6 +64,7 @@ internal sealed class AudioDeviceProvider : IAudioDeviceProvider
             DefaultOutputDeviceId = output?.Id,
             DefaultInputDeviceId = input?.Id,
             OutputVolumePercent = volume,
+            IsOutputMuted = outputMuted,
             IsMicrophoneMuted = muted
         };
     }
@@ -78,15 +86,21 @@ internal sealed class AudioDeviceProvider : IAudioDeviceProvider
         }
     });
 
+    public AudioOperationResult SetOutputMute(bool muted) => Execute("Output mute could not be changed.", () =>
+        SetVerifiedMute(AudioDataFlow.Output, muted, "Windows did not confirm the output mute state. Check the current state and retry."));
+
     public AudioOperationResult SetMicrophoneMute(bool muted) => Execute("Microphone mute could not be changed.", () =>
+        SetVerifiedMute(AudioDataFlow.Input, muted, "Windows did not confirm the microphone state. Check the current state and retry."));
+
+    private void SetVerifiedMute(AudioDataFlow flow, bool muted, string unconfirmedMessage)
     {
-        var device = RequireCurrentDevice(AudioDataFlow.Input);
+        var device = RequireCurrentDevice(flow);
         native.SetMute(device.Id, muted);
         if (native.GetMute(device.Id) != muted)
         {
-            throw new InvalidOperationException("Windows did not confirm the microphone state. Check the current state and retry.");
+            throw new InvalidOperationException(unconfirmedMessage);
         }
-    });
+    }
 
     private AudioOperationResult SetDefaultDevice(AudioDataFlow flow, string deviceId)
     {

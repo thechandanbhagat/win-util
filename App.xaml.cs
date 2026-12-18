@@ -71,7 +71,8 @@ public partial class App : System.Windows.Application
             settingsStore.Save,
             new BatteryStatusProvider(),
             new AudioDeviceProvider(),
-            ShowLowBatteryAlerts);
+            ShowLowBatteryAlerts,
+            ShowSettings);
         widgetWindow = widget;
         var spotlightWindow = new SpotlightWindow(
             () => widget.CurrentSettings,

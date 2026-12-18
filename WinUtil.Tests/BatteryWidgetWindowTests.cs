@@ -209,6 +209,7 @@ internal static class BatteryWidgetWindowTests
         public AudioOperationResult SetDefaultOutput(string deviceId) => throw new InvalidOperationException("Read-only audio fake received an output command.");
         public AudioOperationResult SetDefaultInput(string deviceId) => throw new InvalidOperationException("Read-only audio fake received an input command.");
         public AudioOperationResult SetOutputVolume(double percentage) => throw new InvalidOperationException("Read-only audio fake received a volume command.");
+        public AudioOperationResult SetOutputMute(bool muted) => throw new InvalidOperationException("Read-only audio fake received an output mute command.");
         public AudioOperationResult SetMicrophoneMute(bool muted) => throw new InvalidOperationException("Read-only audio fake received a mute command.");
     }
 }

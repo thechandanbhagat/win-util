@@ -12,6 +12,10 @@ public partial class WidgetWindow
 {
     private const double MinimumVolumePercent = 0;
     private const double MaximumVolumePercent = 100;
+    internal const string OutputGlyph = "";
+    internal const string OutputMutedGlyph = "";
+    internal const string MicrophoneGlyph = "";
+    internal const string MicrophoneMutedGlyph = "";
     private AudioDeviceSnapshot audioSnapshot = new(null, null, null);
     private IReadOnlyList<AudioEndpoint> outputDevices = [];
     private IReadOnlyList<AudioEndpoint> inputDevices = [];
@@ -71,7 +75,14 @@ public partial class WidgetWindow
 
             MicrophoneMuteButton.IsEnabled = input is not null && snapshot.IsMicrophoneMuted.HasValue;
             var muted = snapshot.IsMicrophoneMuted == true;
-            MicrophoneMuteButton.Content = muted ? "Unmute" : "Mute";
+            MicrophoneMuteButton.Content = muted ? MicrophoneMutedGlyph : MicrophoneGlyph;
+            var outputMuted = snapshot.IsOutputMuted == true;
+            OutputMuteButton.IsEnabled = output is not null && snapshot.IsOutputMuted.HasValue;
+            OutputMuteButton.Content = outputMuted ? OutputMutedGlyph : OutputGlyph;
+            OutputMuteButton.ToolTip = !OutputMuteButton.IsEnabled
+                ? "Output mute status is unavailable."
+                : outputMuted ? "Unmute the default output" : "Mute the default output";
+            AutomationProperties.SetName(OutputMuteButton, outputMuted ? "Unmute output" : "Mute output");
             MicrophoneMuteButton.ToolTip = !MicrophoneMuteButton.IsEnabled
                 ? "Microphone mute status is unavailable."
                 : muted ? "Unmute the default microphone" : "Mute the default microphone";
@@ -113,6 +124,14 @@ public partial class WidgetWindow
         if (!isRefreshingAudio && !audioControlsClosed && MicrophoneMuteButton.IsEnabled && audioSnapshot.IsMicrophoneMuted is bool muted)
         {
             ApplyAudioOperation(audioDeviceProvider.SetMicrophoneMute(!muted));
+        }
+    }
+
+    private void HandleOutputMute(object sender, RoutedEventArgs e)
+    {
+        if (!isRefreshingAudio && !audioControlsClosed && OutputMuteButton.IsEnabled && audioSnapshot.IsOutputMuted is bool muted)
+        {
+            ApplyAudioOperation(audioDeviceProvider.SetOutputMute(!muted));
         }
     }
 

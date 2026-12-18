@@ -45,7 +45,7 @@ internal static class AudioWidgetWindowTests
             UpdateLayout(window);
             TestAssert.Equal(Outputs[1], window.OutputDeviceComboBox.SelectedItem);
             TestAssert.Equal(ExternalVolume, window.OutputVolumeSlider.Value);
-            TestAssert.Equal("Unmute", window.MicrophoneMuteButton.Content);
+            TestAssert.Equal(WidgetWindow.MicrophoneMutedGlyph, window.MicrophoneMuteButton.Content);
             TestAssert.Empty(provider.Commands);
             TestAssert.False(WidgetWindow.CanDragFrom(window.OutputDeviceComboBox));
             TestAssert.False(WidgetWindow.CanDragFrom(window.OutputVolumeSlider));
@@ -67,11 +67,11 @@ internal static class AudioWidgetWindowTests
             TestAssert.SequenceEqual(new[] { "output:headphones", "input:headset", "mute:True" }, provider.Commands);
             TestAssert.Equal(Outputs[1].Name, window.OutputDeviceText.Text);
             TestAssert.Equal(Inputs[1].Name, window.InputDeviceText.Text);
-            TestAssert.Equal("Unmute", window.MicrophoneMuteButton.Content);
+            TestAssert.Equal(WidgetWindow.MicrophoneMutedGlyph, window.MicrophoneMuteButton.Content);
             TestAssert.Equal(Visibility.Collapsed, window.AudioStatusText.Visibility);
             window.MicrophoneMuteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             TestAssert.Equal("mute:False", provider.Commands.Last());
-            TestAssert.Equal("Mute", window.MicrophoneMuteButton.Content);
+            TestAssert.Equal(WidgetWindow.MicrophoneGlyph, window.MicrophoneMuteButton.Content);
         }
         finally { window.AllowClose(); }
     });
@@ -90,10 +90,10 @@ internal static class AudioWidgetWindowTests
             window.UpdateAudioStatus();
             TestAssert.Equal(provider.FailureMessage, window.AudioStatusText.Text);
             window.MicrophoneMuteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            TestAssert.Equal("Mute", window.MicrophoneMuteButton.Content);
+            TestAssert.Equal(WidgetWindow.MicrophoneGlyph, window.MicrophoneMuteButton.Content);
             provider.FailureMessage = null;
             window.MicrophoneMuteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            TestAssert.Equal("Unmute", window.MicrophoneMuteButton.Content);
+            TestAssert.Equal(WidgetWindow.MicrophoneMutedGlyph, window.MicrophoneMuteButton.Content);
             TestAssert.Equal(Visibility.Collapsed, window.AudioStatusText.Visibility);
         }
         finally { window.AllowClose(); }
@@ -241,6 +241,50 @@ internal static class AudioWidgetWindowTests
         TestAssert.Equal(reads, provider.SnapshotReads);
     });
 
+    internal static void OutputMuteButtonTogglesAndReflectsReportedState() => RunOnStaThread(() =>
+    {
+        EnsureApplicationResources();
+        var provider = new FakeAudioProvider();
+        var window = CreateWindow(provider);
+        try
+        {
+            TestAssert.True(window.OutputMuteButton.IsEnabled);
+            TestAssert.Equal(WidgetWindow.OutputGlyph, window.OutputMuteButton.Content);
+            window.OutputMuteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            TestAssert.Equal("output-mute:True", provider.Commands.Last());
+            TestAssert.Equal(WidgetWindow.OutputMutedGlyph, window.OutputMuteButton.Content);
+            window.OutputMuteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            TestAssert.Equal("output-mute:False", provider.Commands.Last());
+            TestAssert.False(WidgetWindow.CanDragFrom(window.OutputMuteButton));
+
+            provider.Snapshot = provider.Snapshot with { IsOutputMuted = null };
+            window.UpdateAudioStatus();
+            TestAssert.False(window.OutputMuteButton.IsEnabled);
+        }
+        finally { window.AllowClose(); }
+    });
+
+    internal static void SettingsButtonOpensSettingsOnlyWhenAHandlerIsProvided() => RunOnStaThread(() =>
+    {
+        EnsureApplicationResources();
+        var opened = 0;
+        var withHandler = new WidgetWindow(WidgetSettings.Default with { KeepOnTop = false }, _ => { }, new FakeBatteryProvider(),
+            new FakeAudioProvider(), openSettings: () => opened++);
+        var withoutHandler = CreateWindow(new FakeAudioProvider());
+        try
+        {
+            TestAssert.Equal(Visibility.Visible, withHandler.SettingsButton.Visibility);
+            withHandler.SettingsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            TestAssert.Equal(1, opened);
+            TestAssert.Equal(Visibility.Collapsed, withoutHandler.SettingsButton.Visibility);
+        }
+        finally
+        {
+            withHandler.AllowClose();
+            withoutHandler.AllowClose();
+        }
+    });
+
     private static WidgetWindow CreateWindow(FakeAudioProvider provider) =>
         new(WidgetSettings.Default with { KeepOnTop = false }, _ => { }, new FakeBatteryProvider(), provider);
 
@@ -302,6 +346,7 @@ internal static class AudioWidgetWindowTests
             DefaultOutputDeviceId = Outputs[0].Id,
             DefaultInputDeviceId = Inputs[0].Id,
             OutputVolumePercent = InitialVolume,
+            IsOutputMuted = false,
             IsMicrophoneMuted = false
         };
         internal List<string> Commands { get; } = [];
@@ -329,6 +374,13 @@ internal static class AudioWidgetWindowTests
             Commands.Add("volume:" + percentage.ToString(CultureInfo.InvariantCulture));
             if (FailureMessage is not null) { return new(FailureMessage); }
             Snapshot = Snapshot with { OutputVolumePercent = percentage };
+            return new(null);
+        }
+        public AudioOperationResult SetOutputMute(bool muted)
+        {
+            Commands.Add("output-mute:" + muted);
+            if (FailureMessage is not null) { return new(FailureMessage); }
+            Snapshot = Snapshot with { IsOutputMuted = muted };
             return new(null);
         }
         public AudioOperationResult SetMicrophoneMute(bool muted)

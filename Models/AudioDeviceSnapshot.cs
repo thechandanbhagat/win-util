@@ -12,6 +12,8 @@ internal sealed record AudioDeviceSnapshot(string? OutputDeviceName, string? Inp
 
     public double? OutputVolumePercent { get; init; }
 
+    public bool? IsOutputMuted { get; init; }
+
     public bool? IsMicrophoneMuted { get; init; }
 
     internal bool HasOutputDevice => !string.IsNullOrWhiteSpace(OutputDeviceName);

@@ -66,6 +66,10 @@ internal sealed record WidgetSettings
 
     public bool ShowSeconds { get; init; } = true;
 
+    public bool Use24HourClock { get; init; } = true;
+
+    public WidgetDateFormat DateFormat { get; init; } = WidgetDateFormat.Long;
+
     public SpotlightShortcuts SpotlightShortcuts { get; init; } = new();
 
     public SpotlightPreferences SpotlightPreferences { get; init; } = new();
@@ -89,6 +93,7 @@ internal sealed record WidgetSettings
             FadedOpacity = Math.Min(
                 NormalizeOpacity(FadedOpacity, MinimumFadedOpacity, MaximumFadedOpacity, Default.FadedOpacity),
                 opacity),
+            DateFormat = Enum.IsDefined(DateFormat) ? DateFormat : Default.DateFormat,
             JwtSecretLengthBytes = IsSupportedJwtSecretLength(JwtSecretLengthBytes)
                 ? JwtSecretLengthBytes
                 : DefaultJwtSecretLengthBytes,
@@ -103,19 +108,18 @@ internal sealed record WidgetSettings
             BatteryAlerts = (BatteryAlerts ?? new BatteryAlertSettings()).Normalize(),
             SpotlightShortcuts = (SpotlightShortcuts ?? new SpotlightShortcuts()).Normalize(),
             SpotlightPreferences = (SpotlightPreferences ?? new SpotlightPreferences()).Normalize(),
+            TaskListerHeightPercent = Math.Clamp(TaskListerHeightPercent, MinimumTaskListerHeightPercent, MaximumTaskListerHeightPercent),
             Top = NormalizePosition(Top),
             UuidVersion = Enum.IsDefined(UuidVersion) ? UuidVersion : Default.UuidVersion
         };
     }
 
-            TaskListerHeightPercent = Math.Clamp(TaskListerHeightPercent, MinimumTaskListerHeightPercent, MaximumTaskListerHeightPercent),
     private bool HasPasswordCharacterSet => PasswordIncludesDigits
         || PasswordIncludesLowercase
         || PasswordIncludesSymbols
         || PasswordIncludesUppercase;
 
-    private static bool IsSupportedAutoHideDelay(int delaySeconds) => delaySeconds is
-        ShortAutoHideDelaySeconds or DefaultAutoHideDelaySeconds;
+    private static bool IsSupportedAutoHideDelay(int delaySeconds) => SupportedAutoHideDelaySeconds.Contains(delaySeconds);
 
     private static bool IsSupportedJwtSecretLength(int lengthBytes) => lengthBytes is
         JwtSecretBytesFor256Bits or JwtSecretBytesFor384Bits or JwtSecretBytesFor512Bits;

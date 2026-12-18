@@ -145,6 +145,12 @@ internal static class Program
             (nameof(AudioWidgetWindowTests.InitialAudioBindingsAndExternalRefreshNeverIssueCommands), AudioWidgetWindowTests.InitialAudioBindingsAndExternalRefreshNeverIssueCommands),
             (nameof(AudioWidgetWindowTests.DeviceSelectionAndMicrophoneCommandsRefreshActualState), AudioWidgetWindowTests.DeviceSelectionAndMicrophoneCommandsRefreshActualState),
             (nameof(AudioWidgetWindowTests.AudioCommandFailuresRestoreReportedStateAndRemainVisible), AudioWidgetWindowTests.AudioCommandFailuresRestoreReportedStateAndRemainVisible),
+            (nameof(AudioWidgetWindowTests.OutputMuteButtonTogglesAndReflectsReportedState), AudioWidgetWindowTests.OutputMuteButtonTogglesAndReflectsReportedState),
+            (nameof(AudioWidgetWindowTests.SettingsButtonOpensSettingsOnlyWhenAHandlerIsProvided), AudioWidgetWindowTests.SettingsButtonOpensSettingsOnlyWhenAHandlerIsProvided),
+            (nameof(WidgetQuickOptionTests.ClockFormatterHonoursHourCycleSecondsAndDateFormat), WidgetQuickOptionTests.ClockFormatterHonoursHourCycleSecondsAndDateFormat),
+            (nameof(WidgetQuickOptionTests.NormalizeKeepsSupportedFadeDelaysAndDateFormats), WidgetQuickOptionTests.NormalizeKeepsSupportedFadeDelaysAndDateFormats),
+            (nameof(WidgetQuickOptionTests.BatteryIsLowOnlyOnBatteryPowerAtOrBelowTheLowLevel), WidgetQuickOptionTests.BatteryIsLowOnlyOnBatteryPowerAtOrBelowTheLowLevel),
+            (nameof(SettingsWindowTests.WidgetClockAndFadeOptionsLoadPreviewAndSave), SettingsWindowTests.WidgetClockAndFadeOptionsLoadPreviewAndSave),
             (nameof(AudioWidgetWindowTests.OutputVolumeCommitsOnceAndPollingPreservesAnActiveAdjustment), AudioWidgetWindowTests.OutputVolumeCommitsOnceAndPollingPreservesAnActiveAdjustment),
             (nameof(AudioWidgetWindowTests.RemovingAudioEndpointsCancelsAdjustmentsAndDisablesControls), AudioWidgetWindowTests.RemovingAudioEndpointsCancelsAdjustmentsAndDisablesControls),
             (nameof(AudioWidgetWindowTests.VolumeKeyboardAndMouseEventsCommitOnlyOnCompletion), AudioWidgetWindowTests.VolumeKeyboardAndMouseEventsCommitOnlyOnCompletion),
@@ -350,6 +356,7 @@ internal static class Program
             (nameof(ScreenshotEditorWindowTests.EditorShowsContextualOptionsAndChangesZoomWithoutChangingPixels), ScreenshotEditorWindowTests.EditorShowsContextualOptionsAndChangesZoomWithoutChangingPixels),
             (nameof(NativeWorkbenchWindowTests.WidgetKeepsCompactDeviceRowsAndSavedAppearance), NativeWorkbenchWindowTests.WidgetKeepsCompactDeviceRowsAndSavedAppearance),
             (nameof(NativeWorkbenchWindowTests.WidgetShowsEmptyBatteryAndUnavailableProviders), NativeWorkbenchWindowTests.WidgetShowsEmptyBatteryAndUnavailableProviders),
+            (nameof(NativeWorkbenchWindowTests.WidgetStaysVisibleWhenHoverInterruptsTheIdleFade), NativeWorkbenchWindowTests.WidgetStaysVisibleWhenHoverInterruptsTheIdleFade),
             (nameof(NativeWorkbenchWindowTests.SpotlightStretchesSelectedResultsAndHandlesNoMatches), NativeWorkbenchWindowTests.SpotlightStretchesSelectedResultsAndHandlesNoMatches),
             (nameof(NativeWorkbenchWindowTests.SpotlightKeepsLongResultListsAndKeyboardSelectionVisible), NativeWorkbenchWindowTests.SpotlightKeepsLongResultListsAndKeyboardSelectionVisible)
         };

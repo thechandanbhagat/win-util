@@ -239,14 +239,26 @@
                             AutomationProperties.Name="Show seconds" />
                 </controls:SettingRow>
                 <Border Style="{StaticResource CardDivider}" />
+                <controls:SettingRow Title="24-hour clock"
+                                     Description="Turn off to show the time with AM and PM.">
+                  <CheckBox x:Name="Use24HourClockCheckBox"
+                            Style="{StaticResource SettingsCheckBox}"
+                            AutomationProperties.Name="24-hour clock" />
+                </controls:SettingRow>
+                <Border Style="{StaticResource CardDivider}" />
+                <controls:SettingRow Title="Date format">
+                  <ComboBox x:Name="DateFormatComboBox"
+                            MinWidth="180"
+                            Style="{StaticResource SettingsComboBox}"
+                            SelectionChanged="HandleDateFormatSelectionChanged"
+                            AutomationProperties.Name="Date format" />
+                </controls:SettingRow>
+                <Border Style="{StaticResource CardDivider}" />
                 <controls:SettingRow Title="Fade after"
                                      Description="Idle time before the widget dims to its faded opacity.">
                   <ComboBox x:Name="AutoHideDelayComboBox"
                             Style="{StaticResource SettingsComboBox}"
-                            AutomationProperties.Name="Fade after">
-                    <ComboBoxItem Content="10 seconds" />
-                    <ComboBoxItem Content="20 seconds" />
-                  </ComboBox>
+                            AutomationProperties.Name="Fade after" />
                 </controls:SettingRow>
               </StackPanel>
             </Border>
@@ -337,7 +349,7 @@
                         </Style>
                       </Border.Style>
                       <StackPanel>
-                        <TextBlock Style="{StaticResource CaptionText}" Text="Friday, 16 October" />
+                        <TextBlock x:Name="WidgetPreviewDateText" Style="{StaticResource CaptionText}" />
                         <TextBlock x:Name="WidgetPreviewTimeText" Margin="0,1,0,12"
                                    FontFamily="{StaticResource DisplayFont}" FontSize="32" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}">
@@ -385,6 +397,7 @@
                             Style="{StaticResource SettingsCheckBox}"
                             AutomationProperties.Name="Open editor after a screenshot" />
                 </controls:SettingRow>
+                <Border Style="{StaticResource CardDivider}" />
                 <controls:SettingRow Title="Keep screenshot history"
                                      Description="Save captures, imported images and exports on this device. Previous history remains available when turned off.">
                   <CheckBox x:Name="KeepScreenshotHistoryCheckBox"
@@ -436,19 +449,6 @@
             </Border>
           </StackPanel>
 
-          <StackPanel x:Name="SpotlightGeneralSettingsPanel" Visibility="Collapsed">
-            <StackPanel Style="{StaticResource PageHeader}">
-              <TextBlock Style="{StaticResource TitleText}" Text="Spotlight" />
-              <TextBlock Margin="0,2,0,0"
-                         Style="{StaticResource SecondaryText}"
-                         Text="Choose how to open your tools and commands." />
-            </StackPanel>
-            <TextBlock Style="{StaticResource SettingsGroupHeading}" Text="Keyboard" />
-            <Border Style="{StaticResource SettingsGroup}">
-              <controls:SettingRow Title="Open Spotlight"
-                                   Description="Use Ctrl, Alt, or Shift with a key. Reset restores Alt+2."
-                                   Content="{Binding Palette}" />
-            </Border>
           <StackPanel x:Name="TaskListerSettingsPanel" Visibility="Collapsed">
             <StackPanel Style="{StaticResource PageHeader}">
               <TextBlock Style="{StaticResource TitleText}" Text="Task lister" />
@@ -475,6 +475,19 @@
             </Border>
           </StackPanel>
 
+          <StackPanel x:Name="SpotlightGeneralSettingsPanel" Visibility="Collapsed">
+            <StackPanel Style="{StaticResource PageHeader}">
+              <TextBlock Style="{StaticResource TitleText}" Text="Spotlight" />
+              <TextBlock Margin="0,2,0,0"
+                         Style="{StaticResource SecondaryText}"
+                         Text="Choose how to open your tools and commands." />
+            </StackPanel>
+            <TextBlock Style="{StaticResource SettingsGroupHeading}" Text="Keyboard" />
+            <Border Style="{StaticResource SettingsGroup}">
+              <controls:SettingRow Title="Open Spotlight"
+                                   Description="Use Ctrl, Alt, or Shift with a key. Reset restores Alt+2."
+                                   Content="{Binding Palette}" />
+            </Border>
             <TextBlock Style="{StaticResource SettingsGroupHeading}" Text="Recent commands" />
             <Border Style="{StaticResource SettingsGroup}">
               <StackPanel>

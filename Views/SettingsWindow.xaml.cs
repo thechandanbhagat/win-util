@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using WinUtil.Models;
@@ -11,6 +12,7 @@ namespace WinUtil.Views;
 public partial class SettingsWindow : Window
 {
     private const double PercentageMultiplier = 100;
+    private const int SecondsPerMinute = 60;
     private const int JwtSecret256BitOptionIndex = 0;
     private const int JwtSecret384BitOptionIndex = 1;
     private const int JwtSecret512BitOptionIndex = 2;
@@ -22,9 +24,9 @@ public partial class SettingsWindow : Window
     private const int WidgetSettingsPageIndex = 0;
     private const int ScreenshotSettingsPageIndex = 1;
     private const int BatterySettingsPageIndex = 2;
+    private const int TaskListerSettingsPageIndex = 3;
 
     private readonly WidgetSettings initialSettings;
-    private const int TaskListerSettingsPageIndex = 3;
     private readonly SettingsStore settingsStore;
     private readonly ShortcutSettingsViewModel shortcutSettings;
     private readonly Action<Action<ShortcutCaptureResult>> beginShortcutCapture;
@@ -66,14 +68,18 @@ public partial class SettingsWindow : Window
         BatteryAlertThresholdSlider.Minimum = BatteryAlertSettings.MinimumThresholdPercent;
         BatteryAlertThresholdSlider.Maximum = BatteryAlertSettings.MaximumThresholdPercent;
         BatteryAlertThresholdSlider.Value = settings.BatteryAlerts.ThresholdPercent;
-        RememberRecentCommandsCheckBox.IsChecked = settings.SpotlightPreferences.RememberRecentCommands;
-        ShowSecondsCheckBox.IsChecked = settings.ShowSeconds;
         TaskListerHeightSlider.Minimum = WidgetSettings.MinimumTaskListerHeightPercent;
         TaskListerHeightSlider.Maximum = WidgetSettings.MaximumTaskListerHeightPercent;
         TaskListerHeightSlider.Value = settings.TaskListerHeightPercent;
-        AutoHideDelayComboBox.SelectedIndex = settings.AutoHideDelaySeconds == WidgetSettings.ShortAutoHideDelaySeconds
-            ? 0
-            : 1;
+        RememberRecentCommandsCheckBox.IsChecked = settings.SpotlightPreferences.RememberRecentCommands;
+        ShowSecondsCheckBox.IsChecked = settings.ShowSeconds;
+        Use24HourClockCheckBox.IsChecked = settings.Use24HourClock;
+        AutoHideDelayComboBox.ItemsSource = WidgetSettings.SupportedAutoHideDelaySeconds.Select(FormatAutoHideDelay).ToArray();
+        AutoHideDelayComboBox.SelectedIndex = Math.Max(0, WidgetSettings.SupportedAutoHideDelaySeconds.ToList().IndexOf(settings.AutoHideDelaySeconds));
+        DateFormatComboBox.ItemsSource = Enum.GetValues<WidgetDateFormat>()
+            .Select(format => WidgetClockFormatter.FormatDate(DateTime.Now, format, CultureInfo.CurrentCulture))
+            .ToArray();
+        DateFormatComboBox.SelectedIndex = (int)settings.DateFormat;
         BackgroundOpacitySlider.Value = settings.BackgroundOpacity;
         FadedOpacitySlider.Value = settings.FadedOpacity;
         OpacitySlider.Value = settings.Opacity;
@@ -124,6 +130,16 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private static string FormatAutoHideDelay(int seconds) => seconds switch
+    {
+        WidgetSettings.NeverAutoHideDelaySeconds => "Never",
+        SecondsPerMinute => "1 minute",
+        _ => $"{seconds} seconds"
+    };
+
+    private void HandleDateFormatSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
+        WidgetPreviewDateText.Text = DateFormatComboBox.SelectedItem as string ?? string.Empty;
+
     private void HandlePasswordLengthValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (PasswordLengthValueText is not null)
@@ -165,6 +181,7 @@ public partial class SettingsWindow : Window
             WidgetSettingsPageIndex => SettingsPage.Widget,
             ScreenshotSettingsPageIndex => SettingsPage.Screenshots,
             BatterySettingsPageIndex => SettingsPage.Battery,
+            TaskListerSettingsPageIndex => SettingsPage.TaskLister,
             _ => throw new ArgumentOutOfRangeException(nameof(SettingsNavigationListBox.SelectedIndex))
         });
     }
@@ -173,6 +190,7 @@ public partial class SettingsWindow : Window
     {
         if (!HasPasswordCharacterSet())
         {
+            ShowSettingsPage(SettingsPage.Password);
             PasswordCharacterSetErrorText.Visibility = Visibility.Visible;
             return;
         }
@@ -181,7 +199,6 @@ public partial class SettingsWindow : Window
         {
             RememberRecentCommands = RememberRecentCommandsCheckBox.IsChecked == true
         };
-            TaskListerSettingsPageIndex => SettingsPage.TaskLister,
 
         if (clearSpotlightHistory)
         {
@@ -191,11 +208,10 @@ public partial class SettingsWindow : Window
         var settings = new WidgetSettings
         {
             KeepOnTop = KeepOnTopCheckBox.IsChecked ?? WidgetSettings.Default.KeepOnTop,
-            AutoHideDelaySeconds = AutoHideDelayComboBox.SelectedIndex == 0
-                ? WidgetSettings.ShortAutoHideDelaySeconds
-                : WidgetSettings.DefaultAutoHideDelaySeconds,
+            AutoHideDelaySeconds = WidgetSettings.SupportedAutoHideDelaySeconds[AutoHideDelayComboBox.SelectedIndex],
+            Use24HourClock = Use24HourClockCheckBox.IsChecked ?? WidgetSettings.Default.Use24HourClock,
+            DateFormat = (WidgetDateFormat)DateFormatComboBox.SelectedIndex,
             BackgroundOpacity = BackgroundOpacitySlider.Value,
-            ShowSettingsPage(SettingsPage.Password);
             FadedOpacity = FadedOpacitySlider.Value,
             Left = initialSettings.Left,
             Opacity = OpacitySlider.Value,
@@ -222,6 +238,7 @@ public partial class SettingsWindow : Window
             ShowSeconds = ShowSecondsCheckBox.IsChecked ?? WidgetSettings.Default.ShowSeconds,
             SpotlightShortcuts = shortcutSettings.ToSpotlightShortcuts(),
             SpotlightPreferences = spotlightPreferences.Normalize(),
+            TaskListerHeightPercent = (int)TaskListerHeightSlider.Value,
             Top = initialSettings.Top,
             UuidVersion = UuidVersionComboBox.SelectedIndex == 1 ? UuidVersion.Version7 : UuidVersion.Version4
         };
@@ -238,7 +255,6 @@ public partial class SettingsWindow : Window
         var startupError = tryApplyStartup(settings.RunAtStartup);
 
         if (startupError is not null)
-            TaskListerHeightPercent = (int)TaskListerHeightSlider.Value,
         {
             StartupErrorText.Text = RestoreSpotlightShortcuts(startupError);
             StartupErrorText.Visibility = Visibility.Visible;
@@ -336,6 +352,7 @@ public partial class SettingsWindow : Window
             WidgetSettingsPanel.Visibility = page == SettingsPage.Widget ? Visibility.Visible : Visibility.Collapsed;
             ScreenshotSettingsPanel.Visibility = page == SettingsPage.Screenshots ? Visibility.Visible : Visibility.Collapsed;
             BatterySettingsPanel.Visibility = page == SettingsPage.Battery ? Visibility.Visible : Visibility.Collapsed;
+            TaskListerSettingsPanel.Visibility = page == SettingsPage.TaskLister ? Visibility.Visible : Visibility.Collapsed;
             SpotlightGeneralSettingsPanel.Visibility = page == SettingsPage.SpotlightGeneral ? Visibility.Visible : Visibility.Collapsed;
             UuidSettingsPanel.Visibility = page == SettingsPage.Uuid ? Visibility.Visible : Visibility.Collapsed;
             PasswordSettingsPanel.Visibility = page == SettingsPage.Password ? Visibility.Visible : Visibility.Collapsed;
@@ -346,13 +363,13 @@ public partial class SettingsWindow : Window
                 SettingsPage.Widget => WidgetSettingsPageIndex,
                 SettingsPage.Screenshots => ScreenshotSettingsPageIndex,
                 SettingsPage.Battery => BatterySettingsPageIndex,
+                SettingsPage.TaskLister => TaskListerSettingsPageIndex,
                 _ => -1
             };
             SpotlightNavigationListBox.SelectedIndex = page switch
             {
                 SettingsPage.SpotlightGeneral => SpotlightGeneralSettingsPageIndex,
                 SettingsPage.Uuid => UuidSettingsPageIndex,
-            TaskListerSettingsPanel.Visibility = page == SettingsPage.TaskLister ? Visibility.Visible : Visibility.Collapsed;
                 SettingsPage.Password => PasswordSettingsPageIndex,
                 SettingsPage.JwtSecret => JwtSecretSettingsPageIndex,
                 SettingsPage.TextTools => TextToolsSettingsPageIndex,
@@ -363,7 +380,6 @@ public partial class SettingsWindow : Window
         finally
         {
             isChangingSettingsPage = false;
-                SettingsPage.TaskLister => TaskListerSettingsPageIndex,
         }
     }
 
@@ -372,6 +388,7 @@ public partial class SettingsWindow : Window
         Widget,
         Screenshots,
         Battery,
+        TaskLister,
         SpotlightGeneral,
         Uuid,
         Password,
@@ -379,4 +396,3 @@ public partial class SettingsWindow : Window
         TextTools
     }
 }
-        TaskLister,

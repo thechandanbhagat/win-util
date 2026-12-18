@@ -14,6 +14,10 @@ internal sealed record BatteryDevice(string Name, int? Percentage)
 
     public bool? IsPluggedIn { get; init; }
 
+    internal const int LowPercentage = 20;
+
+    public bool IsLow => Percentage is >= MinimumPercentage and <= LowPercentage && IsCharging != true && IsPluggedIn != true;
+
     public string PercentageText => Percentage is >= MinimumPercentage and <= MaximumPercentage
         ? Percentage.Value.ToString(CultureInfo.CurrentCulture) + "%"
         : "Unavailable";

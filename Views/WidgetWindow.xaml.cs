@@ -28,6 +28,7 @@ public partial class WidgetWindow : Window
     private readonly IBatteryStatusProvider batteryStatusProvider;
     private readonly BatteryAlertPolicy batteryAlertPolicy = new();
     private readonly Action<IReadOnlyList<BatteryDevice>>? notifyLowBatteries;
+    private readonly Action? openSettings;
     private readonly DispatcherTimer batteryTimer;
     private readonly CancellationTokenSource batteryUpdateCancellation = new();
     private readonly DispatcherTimer clockTimer;
@@ -43,9 +44,12 @@ public partial class WidgetWindow : Window
         Action<WidgetSettings> saveSettings,
         IBatteryStatusProvider batteryStatusProvider,
         IAudioDeviceProvider audioDeviceProvider,
-        Action<IReadOnlyList<BatteryDevice>>? notifyLowBatteries = null)
+        Action<IReadOnlyList<BatteryDevice>>? notifyLowBatteries = null,
+        Action? openSettings = null)
     {
         InitializeComponent();
+        this.openSettings = openSettings;
+        SettingsButton.Visibility = openSettings is null ? Visibility.Collapsed : Visibility.Visible;
         this.batteryStatusProvider = batteryStatusProvider;
         this.audioDeviceProvider = audioDeviceProvider;
         this.notifyLowBatteries = notifyLowBatteries;
@@ -80,13 +84,16 @@ public partial class WidgetWindow : Window
 
     internal void ShowWidget()
     {
-        if (!IsVisible)
+        var wasHidden = !IsVisible;
+        if (wasHidden)
         {
             Show();
         }
 
-        Activate();
-        FadeIn();
+        // Toggling Topmost raises the widget above other windows without taking keyboard focus from the active app.
+        Topmost = true;
+        Topmost = currentSettings.KeepOnTop;
+        FadeIn(fromTransparent: wasHidden);
         StartAutoHideCountdown();
     }
 
@@ -97,13 +104,29 @@ public partial class WidgetWindow : Window
         Topmost = currentSettings.KeepOnTop;
         WidgetBackgroundBrush.Opacity = currentSettings.BackgroundOpacity;
 
-        if (isFaded)
+        if (!FadesWhenIdle)
+        {
+            autoHideTimer.Stop();
+            if (isFaded)
+            {
+                FadeIn();
+            }
+        }
+        else if (isFaded)
         {
             Opacity = currentSettings.FadedOpacity;
+        }
+        else if (!IsMouseOver)
+        {
+            StartAutoHideCountdown();
         }
 
         UpdateClock();
     }
+
+    private bool FadesWhenIdle => currentSettings.AutoHideDelaySeconds != WidgetSettings.NeverAutoHideDelaySeconds;
+
+    private void HandleOpenSettings(object sender, RoutedEventArgs e) => openSettings?.Invoke();
 
     protected override void OnClosing(CancelEventArgs e)
     {
@@ -216,15 +239,19 @@ public partial class WidgetWindow : Window
         StartAutoHideCountdown();
     }
 
-    private void FadeIn()
+    internal void FadeIn(bool fromTransparent = false)
     {
-        BeginAnimation(OpacityProperty, null);
-        Opacity = 0;
+        if (fromTransparent)
+        {
+            BeginAnimation(OpacityProperty, null);
+            Opacity = 0;
+        }
+
         isFaded = false;
         BeginAnimation(OpacityProperty, CreateOpacityAnimation(currentSettings.Opacity));
     }
 
-    private void FadeOut()
+    internal void FadeOut()
     {
         if (IsMouseOver)
         {
@@ -243,6 +270,11 @@ public partial class WidgetWindow : Window
 
     private void StartAutoHideCountdown()
     {
+        if (!FadesWhenIdle)
+        {
+            return;
+        }
+
         lastMouseLeaveAt = DateTime.UtcNow;
         autoHideTimer.Start();
     }
@@ -270,10 +302,8 @@ public partial class WidgetWindow : Window
     private void UpdateClock()
     {
         var now = DateTime.Now;
-        var timeFormat = currentSettings.ShowSeconds ? "HH:mm:ss" : "HH:mm";
-
-        TimeText.Text = now.ToString(timeFormat, CultureInfo.CurrentCulture);
-        DateText.Text = now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
+        TimeText.Text = WidgetClockFormatter.FormatTime(now, currentSettings, CultureInfo.CurrentCulture);
+        DateText.Text = WidgetClockFormatter.FormatDate(now, currentSettings.DateFormat, CultureInfo.CurrentCulture);
     }
 
     internal async Task UpdateBatteryStatusAsync()

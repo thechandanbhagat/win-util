@@ -73,6 +73,31 @@ internal static class NativeWorkbenchWindowTests
         }
     });
 
+    internal static void WidgetStaysVisibleWhenHoverInterruptsTheIdleFade() => RunOnStaThread(() =>
+    {
+        EnsureApplicationResources();
+        var window = new WidgetWindow(
+            WidgetSettings.Default with { KeepOnTop = false, Opacity = TestOpacity },
+            _ => { },
+            new SyntheticBatteryProvider(new BatterySnapshot([], null)),
+            new SyntheticAudioProvider(new AudioDeviceSnapshot(null, null, null)));
+
+        try
+        {
+            window.Show();
+            window.FadeOut();
+            window.FadeIn();
+            TestAssert.True(window.Opacity > 0);
+
+            window.FadeIn(fromTransparent: true);
+            TestAssert.Equal(0d, window.Opacity);
+        }
+        finally
+        {
+            window.AllowClose();
+        }
+    });
+
     internal static void WidgetShowsEmptyBatteryAndUnavailableProviders() => RunOnStaThread(() =>
     {
         EnsureApplicationResources();
@@ -305,6 +330,7 @@ internal static class NativeWorkbenchWindowTests
         public AudioOperationResult SetDefaultOutput(string deviceId) => throw new InvalidOperationException("Read-only audio fake received an output command.");
         public AudioOperationResult SetDefaultInput(string deviceId) => throw new InvalidOperationException("Read-only audio fake received an input command.");
         public AudioOperationResult SetOutputVolume(double percentage) => throw new InvalidOperationException("Read-only audio fake received a volume command.");
+        public AudioOperationResult SetOutputMute(bool muted) => throw new InvalidOperationException("Read-only audio fake received an output mute command.");
         public AudioOperationResult SetMicrophoneMute(bool muted) => throw new InvalidOperationException("Read-only audio fake received a mute command.");
     }
 }
