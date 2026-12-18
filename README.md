@@ -24,7 +24,7 @@ Captured from the native Windows UI with sample device and editor data.
 
 ## Install
 
-Download the installer from the [latest release](https://github.com/thechandanbhagat/win-util/releases/latest), or run `artifacts\installer\WinUtil-Setup-0.3.0-win-x64.exe` after building. Setup installs for the current user, adds a Start menu shortcut, and configures launch at Windows sign-in. The .NET runtime is included; administrator access is not required.
+Download the installer from the [latest release](https://github.com/thechandanbhagat/win-util/releases/latest), or run `artifacts\installer\WinUtil-Setup-1.0.0-win-x64.exe` after building. Setup installs for the current user, adds a Start menu shortcut, and configures launch at Windows sign-in. The .NET runtime is included; administrator access is not required.
 
 Change **Settings → Desktop widget → Run at startup** and save to enable or disable launch at sign-in. Upgrades preserve this preference. Exit WinUtil from its tray menu before upgrading or uninstalling. Uninstall through Windows Settings → Apps; saved app preferences remain in `%APPDATA%\WinUtil`.
 
