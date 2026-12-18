@@ -24,7 +24,15 @@ internal static class SpotlightWorkspaceTests
             (SpotlightActionIds.UrlEncode, "Ada Lovelace", "Ada%20Lovelace"),
             (SpotlightActionIds.UrlDecode, "Ada%20Lovelace", "Ada Lovelace"),
             (SpotlightActionIds.Uppercase, "Hello\nworld", "HELLO\nWORLD"),
-            (SpotlightActionIds.Lowercase, "Hello\nWORLD", "hello\nworld")
+            (SpotlightActionIds.Lowercase, "Hello\nWORLD", "hello\nworld"),
+            (SpotlightActionIds.SentenceCase, "hELLO WORLD. hOW ARE YOU?", "Hello world. How are you?"),
+            (SpotlightActionIds.TitleCase, "hELLO\nWORLD", "Hello\nWorld"),
+            (SpotlightActionIds.CamelCase, "Hello\nWORLD", "helloWorld"),
+            (SpotlightActionIds.PascalCase, "hello_world", "HelloWorld"),
+            (SpotlightActionIds.SnakeCase, "helloWorld", "hello_world"),
+            (SpotlightActionIds.KebabCase, "HelloWorld", "hello-world"),
+            (SpotlightActionIds.ConstantCase, "HelloWorld", "HELLO_WORLD"),
+            (SpotlightActionIds.ToggleCase, "Hello\nWORLD", "hELLO\nworld")
         };
 
         foreach (var (id, input, output) in cases)

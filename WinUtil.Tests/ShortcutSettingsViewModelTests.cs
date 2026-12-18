@@ -7,6 +7,7 @@ namespace WinUtil.Tests;
 internal static class ShortcutSettingsViewModelTests
 {
     private const uint LetterKVirtualKey = 0x4B;
+    private const uint FirstCaseShortcutVirtualKey = 0x41;
 
     private static readonly GlobalShortcut SampleShortcut = new()
     {
@@ -48,6 +49,33 @@ internal static class ShortcutSettingsViewModelTests
         TestAssert.Equal<GlobalShortcut?>(null, result.Password);
         TestAssert.Equal(GlobalShortcut.ShiftModifier, result.Uppercase!.Modifiers);
         TestAssert.Equal(1, result.GetBindings().Count);
+    }
+
+    internal static void CaseShortcutsPersistThroughSettingsAndRemainEditable()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new SettingsStore(directory.PathFor("settings.json"));
+        var viewModel = new ShortcutSettingsViewModel(SpotlightActionCatalog.All, new SpotlightShortcuts());
+        var caseGroup = viewModel.TextToolGroups.Single(group => group.Title == SpotlightActionCategories.Case);
+
+        foreach (var (setting, index) in caseGroup.Shortcuts.Select((setting, index) => (setting, index)))
+        {
+            TestAssert.Equal(ShortcutFormatter.UnassignedText, setting.DisplayText);
+            setting.Shortcut = SampleShortcut with { VirtualKey = FirstCaseShortcutVirtualKey + (uint)index };
+        }
+
+        var shortcuts = viewModel.ToSpotlightShortcuts();
+        TestAssert.Equal<string?>(null, shortcuts.Validate());
+        store.Save(WidgetSettings.Default with { SpotlightShortcuts = shortcuts });
+        var restored = new ShortcutSettingsViewModel(SpotlightActionCatalog.All, store.Load().Settings.SpotlightShortcuts);
+
+        foreach (var setting in caseGroup.Shortcuts)
+        {
+            TestAssert.Equal(setting.Shortcut, restored[setting.ActionId].Shortcut);
+        }
+
+        restored[SpotlightActionIds.SentenceCase].Shortcut = null;
+        TestAssert.Equal<GlobalShortcut?>(null, restored.ToSpotlightShortcuts().SentenceCase);
     }
 
     internal static void SettingAShortcutUpdatesDisplayTextAndNotifies()

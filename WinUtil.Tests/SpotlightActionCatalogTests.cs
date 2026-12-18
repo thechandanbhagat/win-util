@@ -81,4 +81,27 @@ internal static class SpotlightActionCatalogTests
 
         TestAssert.Equal("QWRh", transformedText);
     }
+
+    internal static void FilterMatchesEveryNewCaseConversion()
+    {
+        var cases = new (string Query, string Id)[]
+        {
+            ("sentence case", SpotlightActionIds.SentenceCase),
+            ("title case", SpotlightActionIds.TitleCase),
+            ("camel case", SpotlightActionIds.CamelCase),
+            ("pascal case", SpotlightActionIds.PascalCase),
+            ("snake case", SpotlightActionIds.SnakeCase),
+            ("kebab case", SpotlightActionIds.KebabCase),
+            ("constant case", SpotlightActionIds.ConstantCase),
+            ("swap case", SpotlightActionIds.ToggleCase)
+        };
+
+        foreach (var (query, id) in cases)
+        {
+            var action = SpotlightActionCatalog.Filter(query).First();
+            TestAssert.Equal(id, action.Id);
+            TestAssert.Equal(SpotlightActionCategories.Case, action.Category);
+            TestAssert.True(action.RequiresSelectedText);
+        }
+    }
 }

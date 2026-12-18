@@ -606,7 +606,7 @@
               <TextBlock Style="{StaticResource TitleText}" Text="Text tools" />
               <TextBlock Margin="0,2,0,0"
                          Style="{StaticResource SecondaryText}"
-                         Text="Transform selected text in the active app. Each shortcut overrides the matching app command." />
+                         Text="Transform selected text in the active app. Includes sentence, title, camel, Pascal, snake, kebab, constant, and toggle case. Each shortcut overrides the matching app command." />
             </StackPanel>
 
             <ItemsControl Focusable="False" ItemsSource="{Binding TextToolGroups}" />

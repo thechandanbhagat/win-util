@@ -84,7 +84,63 @@ internal static class SpotlightActionCatalog
             "Convert to lowercase",
             "Replace selected text with lowercase characters.",
             ["lowercase", "lower", "case", "convert lowercase"],
-            TextTransformations.ToLowerInvariant)
+            TextTransformations.ToLowerInvariant),
+        SpotlightAction.CreateSelectedTextTransformer(
+            SpotlightActionIds.SentenceCase,
+            SpotlightActionCategories.Case,
+            "Convert to sentence case",
+            "Capitalize each sentence and lowercase the remaining letters, preserving spacing.",
+            ["sentence case", "sentence", "case"],
+            TextTransformations.ToSentenceCase),
+        SpotlightAction.CreateSelectedTextTransformer(
+            SpotlightActionIds.TitleCase,
+            SpotlightActionCategories.Case,
+            "Convert to title case",
+            "Capitalize each word in the selected text.",
+            ["title case", "title", "capitalize", "case"],
+            TextTransformations.ToTitleCase),
+        SpotlightAction.CreateSelectedTextTransformer(
+            SpotlightActionIds.CamelCase,
+            SpotlightActionCategories.Case,
+            "Convert to camelCase",
+            "Join words with a lowercase first word and capitalized following words: helloWorld.",
+            ["camel case", "camelcase", "camel", "case"],
+            TextTransformations.ToCamelCase),
+        SpotlightAction.CreateSelectedTextTransformer(
+            SpotlightActionIds.PascalCase,
+            SpotlightActionCategories.Case,
+            "Convert to PascalCase",
+            "Join words with an uppercase first letter for each word: HelloWorld.",
+            ["pascal case", "pascalcase", "pascal", "case"],
+            TextTransformations.ToPascalCase),
+        SpotlightAction.CreateSelectedTextTransformer(
+            SpotlightActionIds.SnakeCase,
+            SpotlightActionCategories.Case,
+            "Convert to snake_case",
+            "Join lowercase words with underscores: hello_world.",
+            ["snake case", "snake_case", "snake", "case"],
+            TextTransformations.ToSnakeCase),
+        SpotlightAction.CreateSelectedTextTransformer(
+            SpotlightActionIds.KebabCase,
+            SpotlightActionCategories.Case,
+            "Convert to kebab-case",
+            "Join lowercase words with hyphens: hello-world.",
+            ["kebab case", "kebab-case", "kebab", "hyphen", "case"],
+            TextTransformations.ToKebabCase),
+        SpotlightAction.CreateSelectedTextTransformer(
+            SpotlightActionIds.ConstantCase,
+            SpotlightActionCategories.Case,
+            "Convert to CONSTANT_CASE",
+            "Join uppercase words with underscores: HELLO_WORLD.",
+            ["constant case", "constant_case", "constant", "screaming snake", "case"],
+            TextTransformations.ToConstantCase),
+        SpotlightAction.CreateSelectedTextTransformer(
+            SpotlightActionIds.ToggleCase,
+            SpotlightActionCategories.Case,
+            "Convert to toggle case",
+            "Swap uppercase and lowercase letters in the selected text.",
+            ["toggle case", "toggle", "swap case", "invert case", "case"],
+            TextTransformations.ToToggleCase)
     ];
 
     internal static IReadOnlyList<SpotlightAction> Filter(string query) => Filter(All, query);

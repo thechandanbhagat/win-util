@@ -26,7 +26,15 @@ internal sealed record SpotlightShortcuts
         new(SpotlightActionIds.UrlEncode, shortcuts => shortcuts.UrlEncode, (shortcuts, value) => shortcuts with { UrlEncode = value }),
         new(SpotlightActionIds.UrlDecode, shortcuts => shortcuts.UrlDecode, (shortcuts, value) => shortcuts with { UrlDecode = value }),
         new(SpotlightActionIds.Uppercase, shortcuts => shortcuts.Uppercase, (shortcuts, value) => shortcuts with { Uppercase = value }),
-        new(SpotlightActionIds.Lowercase, shortcuts => shortcuts.Lowercase, (shortcuts, value) => shortcuts with { Lowercase = value })
+        new(SpotlightActionIds.Lowercase, shortcuts => shortcuts.Lowercase, (shortcuts, value) => shortcuts with { Lowercase = value }),
+        new(SpotlightActionIds.SentenceCase, shortcuts => shortcuts.SentenceCase, (shortcuts, value) => shortcuts with { SentenceCase = value }),
+        new(SpotlightActionIds.TitleCase, shortcuts => shortcuts.TitleCase, (shortcuts, value) => shortcuts with { TitleCase = value }),
+        new(SpotlightActionIds.CamelCase, shortcuts => shortcuts.CamelCase, (shortcuts, value) => shortcuts with { CamelCase = value }),
+        new(SpotlightActionIds.PascalCase, shortcuts => shortcuts.PascalCase, (shortcuts, value) => shortcuts with { PascalCase = value }),
+        new(SpotlightActionIds.SnakeCase, shortcuts => shortcuts.SnakeCase, (shortcuts, value) => shortcuts with { SnakeCase = value }),
+        new(SpotlightActionIds.KebabCase, shortcuts => shortcuts.KebabCase, (shortcuts, value) => shortcuts with { KebabCase = value }),
+        new(SpotlightActionIds.ConstantCase, shortcuts => shortcuts.ConstantCase, (shortcuts, value) => shortcuts with { ConstantCase = value }),
+        new(SpotlightActionIds.ToggleCase, shortcuts => shortcuts.ToggleCase, (shortcuts, value) => shortcuts with { ToggleCase = value })
     ];
 
     public GlobalShortcut Palette { get; init; } = DefaultPalette;
@@ -40,14 +48,30 @@ internal sealed record SpotlightShortcuts
     public GlobalShortcut? JwtSecret { get; init; }
 
     public GlobalShortcut? Lowercase { get; init; }
+    public GlobalShortcut? CamelCase { get; init; }
+
+    public GlobalShortcut? ConstantCase { get; init; }
+
 
     public GlobalShortcut? MinifyJson { get; init; }
+    public GlobalShortcut? KebabCase { get; init; }
+
 
     public GlobalShortcut? Password { get; init; }
 
     public GlobalShortcut? Uppercase { get; init; }
+    public GlobalShortcut? PascalCase { get; init; }
+
 
     public GlobalShortcut? UrlDecode { get; init; }
+    public GlobalShortcut? SentenceCase { get; init; }
+
+    public GlobalShortcut? SnakeCase { get; init; }
+
+    public GlobalShortcut? TitleCase { get; init; }
+
+    public GlobalShortcut? ToggleCase { get; init; }
+
 
     public GlobalShortcut? UrlEncode { get; init; }
 
