@@ -251,6 +251,7 @@ internal static class Program
             (nameof(ShortcutFormatterTests.FormatUsesPlainDigitsForNumberKeys), ShortcutFormatterTests.FormatUsesPlainDigitsForNumberKeys),
             (nameof(SettingsWindowTests.WindowRendersAShortcutEditorForEveryCatalogAction), SettingsWindowTests.WindowRendersAShortcutEditorForEveryCatalogAction),
             (nameof(SettingsWindowTests.StartupSettingAppliesAndPersistsWhenSaved), SettingsWindowTests.StartupSettingAppliesAndPersistsWhenSaved),
+            (nameof(SettingsWindowTests.SaveWithoutPasswordCharactersShowsThePasswordPageError), SettingsWindowTests.SaveWithoutPasswordCharactersShowsThePasswordPageError),
             (nameof(SettingsWindowTests.StartupSettingShowsAnErrorWhenRegistrationFails), SettingsWindowTests.StartupSettingShowsAnErrorWhenRegistrationFails),
             (nameof(SettingsWindowTests.StartupSettingRollsBackWhenSettingsCannotBeSaved), SettingsWindowTests.StartupSettingRollsBackWhenSettingsCannotBeSaved),
             (nameof(SettingsWindowTests.FailedSaveReportsShortcutAndStartupRollbackErrors), SettingsWindowTests.FailedSaveReportsShortcutAndStartupRollbackErrors),

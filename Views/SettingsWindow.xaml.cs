@@ -190,6 +190,7 @@ public partial class SettingsWindow : Window
                 ? WidgetSettings.ShortAutoHideDelaySeconds
                 : WidgetSettings.DefaultAutoHideDelaySeconds,
             BackgroundOpacity = BackgroundOpacitySlider.Value,
+            ShowSettingsPage(SettingsPage.Password);
             FadedOpacity = FadedOpacitySlider.Value,
             Left = initialSettings.Left,
             Opacity = OpacitySlider.Value,
